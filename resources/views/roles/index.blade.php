@@ -73,11 +73,13 @@
 
             <div id="role-form-errors" class="form-errors mt-4 hidden"></div>
 
-            <div class="mt-6 flex justify-end gap-3">
+            <div data-form-actions class="mt-6 flex justify-end gap-3">
                 <button type="button" class="btn-ghost" x-on:click="show = false">{{ __('Cancel') }}</button>
                 <button type="submit" id="role-save" class="btn-primary" data-loading-label="{{ __('Saving...') }}"
                         data-create-label="{{ __('Create role') }}" data-edit-label="{{ __('Save changes') }}">{{ __('Create role') }}</button>
             </div>
+
+            <x-confirm-bar />
         </form>
     </x-modal>
 

@@ -9,10 +9,16 @@
  */
 import { makeTable } from '../ui/table';
 import { showToast } from '../ui/toast';
-import { busy, coolingDown, emit, escapeHtml, load, messages, send, showErrors } from '../ui/ajax';
+import { busy, confirmInline, coolingDown, emit, escapeHtml, load, messages, send, showErrors } from '../ui/ajax';
 
 const start = () => {
     const tableElement = document.querySelector('#users-table');
+
+    // The module stays loaded after you leave its page; there is nothing to wire elsewhere.
+    if (!tableElement) {
+        return;
+    }
+
     const addButton = document.querySelector('#add-user');
     const form = document.querySelector('#user-form');
     const formErrors = document.querySelector('#user-form-errors');
@@ -25,7 +31,7 @@ const start = () => {
     const deleteButton = document.querySelector('#delete-modal-button');
     const deleteSubject = document.querySelector('#delete-modal-subject');
 
-    if (!tableElement || !form || !deleteForm) {
+    if (!form || !deleteForm) {
         console.warn('The users page is incomplete; nothing was wired.');
 
         return;
@@ -67,6 +73,7 @@ const start = () => {
     const open = (mode, record = null, updateUrl = null) => {
         form.reset();
         showErrors(formErrors, []);
+        confirmInline(form, false);
 
         const editing = mode === 'edit';
 
@@ -89,7 +96,8 @@ const start = () => {
         ownNote.classList.toggle('hidden', !own);
 
         if (editing) {
-            form.elements.name.value = record.name ?? '';
+            form.elements.first_name.value = record.first_name ?? '';
+            form.elements.last_name.value = record.last_name ?? '';
             form.elements.email.value = record.email ?? '';
         }
 
@@ -99,7 +107,7 @@ const start = () => {
     addButton?.addEventListener('click', () => open('create'));
 
     // Rows are injected by DataTables, so the row actions are handled by delegation.
-    document.addEventListener('click', async (event) => {
+    tableElement.addEventListener('click', async (event) => {
         const button = event.target.closest('[data-row-action]');
 
         if (!button || button.disabled || coolingDown(button)) {
@@ -139,6 +147,12 @@ const start = () => {
 
     let saving = false;
 
+    form.querySelector('[data-confirm-no]').addEventListener('click', () => {
+        if (!saving) {
+            confirmInline(form, false);
+        }
+    });
+
     form.addEventListener('submit', async (event) => {
         event.preventDefault();
 
@@ -147,10 +161,20 @@ const start = () => {
             return;
         }
 
+        // An edit is saved only by the bar's "Yes, save"; creating needs no confirmation.
+        const confirmed = event.submitter?.hasAttribute('data-confirm-yes');
+
+        if (!method.disabled && !confirmed) {
+            showErrors(formErrors, []);
+            confirmInline(form, true);
+
+            return;
+        }
+
         saving = true;
         showErrors(formErrors, []);
 
-        const done = busy(saveButton);
+        const done = busy(confirmed ? event.submitter : saveButton);
 
         try {
             const { ok, payload } = await send(form);
@@ -158,6 +182,7 @@ const start = () => {
             if (!ok) {
                 // The modal stays open with the input and the errors.
                 showErrors(formErrors, messages(payload));
+                confirmInline(form, false);
 
                 return;
             }
@@ -205,9 +230,6 @@ const start = () => {
     });
 };
 
-// A full page load per visit, so there is nothing to tear down: start when the DOM is ready.
-if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', start);
-} else {
-    start();
-}
+// Once now, and again each time AJAX navigation (ui/navigate.js) brings this page back.
+document.addEventListener('page-load', start);
+start();

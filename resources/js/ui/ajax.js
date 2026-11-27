@@ -83,6 +83,18 @@ export const busy = (button) => {
     };
 };
 
+// Swap a modal form's buttons for its inline "Save these changes?" bar (<x-confirm-bar>), and back.
+export const confirmInline = (form, asking) => {
+    const bar = form.querySelector('[data-confirm-bar]');
+    const actions = form.querySelector('[data-form-actions]');
+
+    bar.classList.toggle('hidden', !asking);
+    actions.classList.toggle('hidden', asking);
+
+    // The safe choice takes the focus, so a repeated Enter does not save.
+    (asking ? bar.querySelector('[data-confirm-no]') : actions.querySelector('[type="submit"]')).focus();
+};
+
 // One click = one action: a button ignores further clicks for this long, so hammering Edit or
 // Delete cannot fire a burst of requests or modal opens.
 const CLICK_COOLDOWN_MS = 600;

@@ -15,18 +15,13 @@ const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (character) => (
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;',
 }[character]));
 
-// One row of pills where exactly one is active. Used for the page size and for every filter, so
-// they look and behave alike. `onPick(value)` runs when a pill is chosen.
-function pillGroup({ label, ariaLabel, options, active, onPick }) {
-    const group = document.createElement('div');
+const choiceButtons = (options) => options
+    .map((option) => '<button type="button" data-value="' + escapeHtml(option.value) + '">' + escapeHtml(option.label) + '</button>')
+    .join('');
 
-    group.className = 'pill-group';
-    group.setAttribute('role', 'group');
-    group.setAttribute('aria-label', ariaLabel ?? label);
-    group.innerHTML = '<span>' + escapeHtml(label) + '</span>'
-        + options.map((option) => '<button type="button" data-value="' + escapeHtml(option.value) + '">' + escapeHtml(option.label) + '</button>').join('');
-
-    const mark = (value) => group.querySelectorAll('button').forEach((button) => {
+// Keeps exactly one `button[data-value]` in `group` active; `onPick(value)` runs when one is chosen.
+function choose(group, active, onPick) {
+    const mark = (value) => group.querySelectorAll('button[data-value]').forEach((button) => {
         const on = button.dataset.value === String(value);
 
         button.classList.toggle('is-active', on);
@@ -43,8 +38,50 @@ function pillGroup({ label, ariaLabel, options, active, onPick }) {
     });
 
     mark(active);
+}
+
+// One row of pills: the rows-per-page control.
+function pillGroup({ label, ariaLabel, options, active, onPick }) {
+    const group = document.createElement('div');
+
+    group.className = 'pill-group';
+    group.setAttribute('role', 'group');
+    group.setAttribute('aria-label', ariaLabel ?? label);
+    group.innerHTML = '<span>' + escapeHtml(label) + '</span>' + choiceButtons(options);
+    choose(group, active, onPick);
 
     return group;
+}
+
+// A themed dropdown (not a <select>, whose list CSS cannot style): every table filter.
+// Alpine initialises it when it is inserted into the page.
+function filterDropdown({ label, options, active, onPick }) {
+    const box = document.createElement('div');
+    const labelOf = (value) => options.find((option) => String(option.value) === String(value))?.label ?? '';
+
+    box.className = 'filter-dropdown';
+    box.setAttribute('x-data', '{ open: false }');
+    box.setAttribute('@click.outside', 'open = false');
+    box.setAttribute('@keydown.escape', 'open = false; $refs.toggle.focus()');
+    box.setAttribute('@focusout', '$el.contains($event.relatedTarget) || (open = false)');
+    box.innerHTML = '<button type="button" class="filter-toggle" x-ref="toggle" @click="open = !open" :aria-expanded="open">'
+        + '<span>' + escapeHtml(label) + '</span><strong></strong>'
+        + '<svg class="h-4 w-4 transition" :class="open && \'rotate-180\'" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6"/></svg>'
+        + '</button>'
+        // Choosing closes the list and hands focus back to the toggle.
+        + '<div class="filter-menu" role="group" aria-label="' + escapeHtml(label) + '" x-show="open" x-transition style="display: none" @click="open = false; $refs.toggle.focus()">'
+        + choiceButtons(options)
+        + '</div>';
+
+    const current = box.querySelector('strong');
+
+    current.textContent = labelOf(active);
+    choose(box, active, (value) => {
+        current.textContent = labelOf(value);
+        onPick(value);
+    });
+
+    return box;
 }
 
 /*
@@ -54,7 +91,7 @@ function pillGroup({ label, ariaLabel, options, active, onPick }) {
  * with the search box, and paging and the entry count follow.
  */
 export function makeTable(element, options = {}, filters = []) {
-    return new DataTable(element, {
+    const table = new DataTable(element, {
         processing: true,
         autoWidth: false,
         pageLength: PAGE_SIZES[0],
@@ -76,23 +113,34 @@ export function makeTable(element, options = {}, filters = []) {
             const topRow = rows[0];
             const bottomRow = rows[rows.length - 1];
 
-            if (filters.length && topRow) {
+            if (topRow) {
                 const bar = document.createElement('div');
+                // Card view is the same rows restyled (app.css), so one saved choice covers every table.
+                const setView = (view) => api.table().container().classList.toggle('is-cards', view === 'cards');
+                const view = localStorage.getItem('table-view') === 'cards' ? 'cards' : 'table';
 
                 bar.className = 'filter-bar';
+                setView(view);
 
                 filters.forEach((filter) => {
                     let chosen = filter.options[0]?.value ?? '';
 
                     api.search.fixed(filter.id, (searchData, rowData) => chosen === '' || filter.test(rowData, chosen));
 
-                    bar.append(pillGroup({
+                    bar.append(filterDropdown({
                         label: filter.label,
                         options: filter.options,
                         active: chosen,
                         onPick: (value) => { chosen = value; api.draw(); },
                     }));
                 });
+
+                bar.append(pillGroup({
+                    label: 'View',
+                    options: [{ label: 'Table', value: 'table' }, { label: 'Cards', value: 'cards' }],
+                    active: view,
+                    onPick: (value) => { localStorage.setItem('table-view', value); setView(value); },
+                }));
 
                 topRow.prepend(bar);
             }
@@ -107,8 +155,19 @@ export function makeTable(element, options = {}, filters = []) {
             }));
         },
         drawCallback() {
-            this.api().rows({ page: 'current' }).nodes().each((row, index) => row.style.setProperty('--row', index));
+            const headers = this.api().columns().header().toArray().map((header) => header.textContent.trim());
+
+            this.api().rows({ page: 'current' }).nodes().each((row, index) => {
+                row.style.setProperty('--row', index);
+                // Card view has no header row above each value, so every cell carries its own label.
+                [...row.cells].forEach((cell, column) => { cell.dataset.label = headers[column]; });
+            });
         },
         ...options,
     });
+
+    // AJAX navigation removes the page without a reload; destroy() also aborts a request in flight.
+    document.addEventListener('page-leave', () => table.destroy(), { once: true });
+
+    return table;
 }

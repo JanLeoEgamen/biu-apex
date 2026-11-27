@@ -8,10 +8,16 @@
  */
 import { makeTable } from '../ui/table';
 import { showToast } from '../ui/toast';
-import { busy, coolingDown, emit, load, messages, send, showErrors } from '../ui/ajax';
+import { busy, confirmInline, coolingDown, emit, load, messages, send, showErrors } from '../ui/ajax';
 
 const start = () => {
     const tableElement = document.querySelector('#roles-table');
+
+    // The module stays loaded after you leave its page; there is nothing to wire elsewhere.
+    if (!tableElement) {
+        return;
+    }
+
     const addButton = document.querySelector('#add-role');
     const form = document.querySelector('#role-form');
     const formErrors = document.querySelector('#role-form-errors');
@@ -22,7 +28,7 @@ const start = () => {
     const deleteButton = document.querySelector('#delete-modal-button');
     const deleteSubject = document.querySelector('#delete-modal-subject');
 
-    if (!tableElement || !form || !deleteForm) {
+    if (!form || !deleteForm) {
         console.warn('The roles page is incomplete; nothing was wired.');
 
         return;
@@ -68,6 +74,7 @@ const start = () => {
     const open = (mode, record = null, updateUrl = null) => {
         form.reset();
         showErrors(formErrors, []);
+        confirmInline(form, false);
 
         const editing = mode === 'edit';
 
@@ -89,7 +96,7 @@ const start = () => {
 
     addButton?.addEventListener('click', () => open('create'));
 
-    document.addEventListener('click', async (event) => {
+    tableElement.addEventListener('click', async (event) => {
         const button = event.target.closest('[data-row-action]');
 
         if (!button || button.disabled || coolingDown(button)) {
@@ -128,6 +135,12 @@ const start = () => {
 
     let saving = false;
 
+    form.querySelector('[data-confirm-no]').addEventListener('click', () => {
+        if (!saving) {
+            confirmInline(form, false);
+        }
+    });
+
     form.addEventListener('submit', async (event) => {
         event.preventDefault();
 
@@ -135,16 +148,27 @@ const start = () => {
             return;
         }
 
+        // An edit is saved only by the bar's "Yes, save"; creating needs no confirmation.
+        const confirmed = event.submitter?.hasAttribute('data-confirm-yes');
+
+        if (!method.disabled && !confirmed) {
+            showErrors(formErrors, []);
+            confirmInline(form, true);
+
+            return;
+        }
+
         saving = true;
         showErrors(formErrors, []);
 
-        const done = busy(saveButton);
+        const done = busy(confirmed ? event.submitter : saveButton);
 
         try {
             const { ok, payload } = await send(form);
 
             if (!ok) {
                 showErrors(formErrors, messages(payload));
+                confirmInline(form, false);
 
                 return;
             }
@@ -192,8 +216,6 @@ const start = () => {
     });
 };
 
-if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', start);
-} else {
-    start();
-}
+// Once now, and again each time AJAX navigation (ui/navigate.js) brings this page back.
+document.addEventListener('page-load', start);
+start();
