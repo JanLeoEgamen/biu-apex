@@ -1,0 +1,195 @@
+<?php
+
+use App\Models\Role;
+use App\Models\User;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+
+// Users are managed over AJAX (docs/api.md): the page is one view, the table is a JSON feed, and
+// every write answers JSON ({ status, message } or a 422 with errors).
+
+test('guests are sent to login', function () {
+    $this->get('/users')->assertRedirect('/login');
+    $this->getJson('/users')->assertUnauthorized();
+});
+
+test('a signed-in user without view users is forbidden, page and feed', function () {
+    seedPermissions();
+    $plain = User::factory()->create();
+
+    $this->actingAs($plain)->get('/users')->assertForbidden();
+    $this->actingAs($plain)->getJson('/users', ['X-Requested-With' => 'XMLHttpRequest'])->assertForbidden();
+});
+
+test('the users page is one view that points at its feed', function () {
+    $this->actingAs(userWith('view users'))->get('/users')->assertOk()
+        ->assertSee('id="users-table"', false)->assertSee('data-endpoint="'.route('users.index').'"', false);
+});
+
+test('view users feeds the table with names and role chips but does not allow writing', function () {
+    $viewer = userWith('view users');
+    $listed = User::factory()->create(['name' => 'Visible Person']);
+    User::syncUserRoles($listed->id, [roleWith('editor')]);
+
+    $row = rowOf(feedRows($viewer, '/users'), $listed->id);
+
+    expect($row['name'])->toBe('Visible Person')->and($row['roles'])->toContain('editor')->and($row['action'])->toBe('');
+
+    $this->actingAs($viewer)->postJson('/users', [])->assertForbidden();
+    $this->actingAs($viewer)->getJson("/users/{$viewer->id}/edit")->assertForbidden();
+    $this->actingAs($viewer)->putJson("/users/{$viewer->id}", [])->assertForbidden();
+    $this->actingAs($viewer)->deleteJson("/users/{$viewer->id}")->assertForbidden();
+});
+
+test('a user is created with at least one role, and the password is hashed', function () {
+    $admin = userWith('create users');
+    $role = roleWith('editor');
+
+    $this->actingAs($admin)->postJson('/users', userPayload([]))->assertUnprocessable()->assertJsonValidationErrors('roles');
+    expect(User::where('email', 'new@example.com')->exists())->toBeFalse();
+
+    $this->actingAs($admin)->postJson('/users', userPayload([$role]))
+        ->assertOk()->assertExactJson(['status' => 'success', 'message' => 'User created successfully.']);
+
+    $created = User::where('email', 'new@example.com')->firstOrFail();
+    expect(Hash::check('password-123', $created->password))->toBeTrue()
+        ->and(User::roleIdsOfUser($created->id))->toBe([$role]);
+});
+
+test('email must be lowercase and unique, and the password confirmed', function () {
+    $admin = userWith('create users');
+    $role = roleWith('editor');
+    $existing = User::factory()->create();
+
+    $this->actingAs($admin)->postJson('/users', userPayload([$role], ['email' => 'Upper@Example.com']))->assertJsonValidationErrors('email');
+    $this->actingAs($admin)->postJson('/users', userPayload([$role], ['email' => $existing->email]))->assertJsonValidationErrors('email');
+    $this->actingAs($admin)->postJson('/users', userPayload([$role], ['password_confirmation' => 'different']))->assertJsonValidationErrors('password');
+});
+
+test('a role id that does not exist is rejected', function () {
+    $this->actingAs(userWith('create users'))->postJson('/users', userPayload([999999]))->assertJsonValidationErrors('roles.0');
+});
+
+test('update keeps the password when left blank, changes it when given, and replaces the roles', function () {
+    $admin = userWith('edit users');
+    $a = roleWith('a');
+    $b = roleWith('b');
+    $target = User::factory()->create();
+    User::syncUserRoles($target->id, [$a]);
+    $oldHash = $target->password;
+    $body = userPayload([$b], ['name' => 'Renamed', 'email' => $target->email, 'password' => '', 'password_confirmation' => '']);
+
+    $this->actingAs($admin)->putJson("/users/{$target->id}", $body)->assertOk()->assertJson(['status' => 'success']);
+    expect($target->fresh()->name)->toBe('Renamed')
+        ->and($target->fresh()->password)->toBe($oldHash)
+        ->and(User::roleIdsOfUser($target->id))->toBe([$b]);
+
+    // A new password must be confirmed.
+    $this->actingAs($admin)->putJson("/users/{$target->id}", array_merge($body, ['password' => 'brand-new-pass-1']))->assertJsonValidationErrors('password');
+
+    $this->actingAs($admin)->putJson("/users/{$target->id}", array_merge($body, ['password' => 'brand-new-pass-1', 'password_confirmation' => 'brand-new-pass-1']))->assertOk();
+    expect(Hash::check('brand-new-pass-1', $target->fresh()->password))->toBeTrue();
+});
+
+test('the edit modal loads a record with its role ids, and a missing or non-numeric id is not found', function () {
+    $admin = userWith('edit users');
+    $target = User::factory()->create(['name' => 'Edit Me']);
+    $role = roleWith('editor');
+    User::syncUserRoles($target->id, [$role]);
+
+    $this->actingAs($admin)->getJson("/users/{$target->id}/edit")->assertOk()
+        ->assertJson(['id' => $target->id, 'name' => 'Edit Me', 'email' => $target->email, 'roles' => [$role], 'is_own' => false])
+        ->assertJsonMissing(['password']);
+    $this->actingAs($admin)->getJson("/users/{$admin->id}/edit")->assertJson(['is_own' => true]);
+    $this->actingAs($admin)->getJson('/users/999999/edit')->assertNotFound()->assertJson(['status' => 'failed']);
+    $this->actingAs($admin)->putJson('/users/999999', userPayload([1]))->assertNotFound();
+    $this->actingAs($admin)->getJson('/users/abc/edit')->assertNotFound();
+});
+
+test('deleting a user is a soft delete: the row stays, the roles go, sign in stops, the feed forgets them', function () {
+    $admin = userWith('delete users', 'view users');
+    $target = User::factory()->create(['name' => 'Gone Person']);
+    User::syncUserRoles($target->id, [roleWith('editor')]);
+
+    $this->actingAs($admin)->deleteJson("/users/{$target->id}")->assertOk()->assertExactJson(['status' => 'success', 'message' => 'User deleted successfully.']);
+
+    $row = DB::table('users')->where('id', $target->id)->first();
+    expect($row)->not->toBeNull()->and($row->deleted_at)->not->toBeNull()
+        ->and(User::roleIdsOfUser($target->id))->toBe([])
+        ->and(User::existsById($target->id))->toBeFalse()
+        ->and(rowOf(feedRows($admin, '/users'), $target->id))->toBeNull();
+
+    auth()->logout();
+    $this->post('/login', ['email' => $target->email, 'password' => 'password'])->assertSessionHasErrors();
+    $this->assertGuest();
+});
+
+test('a deleted account keeps its email: it cannot be reused', function () {
+    $admin = userWith('create users');
+    $role = roleWith('editor');
+    $gone = User::factory()->create();
+    User::deleteUser($gone->id);
+
+    $this->actingAs($admin)->postJson('/users', userPayload([$role], ['email' => $gone->email]))->assertJsonValidationErrors('email');
+});
+
+test('you cannot delete yourself or a Super Admin', function () {
+    $admin = userWith('delete users');
+    $boss = superAdmin();
+
+    $this->actingAs($admin)->deleteJson("/users/{$admin->id}")->assertUnprocessable()->assertJson(['message' => 'You cannot delete your own account.']);
+    expect(User::existsById($admin->id))->toBeTrue();
+
+    // Even a Super Admin cannot delete another Super Admin: that account is what can fix everything else.
+    $this->actingAs($boss)->deleteJson('/users/'.superAdmin()->id)->assertUnprocessable()->assertJson(['message' => 'A Super Admin account cannot be deleted.']);
+    expect(User::isSuperAdmin($boss->id))->toBeTrue();
+});
+
+test('User::deleteUser refuses a Super Admin even when called directly', function () {
+    $boss = superAdmin();
+
+    expect(User::deleteUser($boss->id))->toBeFalse()->and(User::existsById($boss->id))->toBeTrue();
+});
+
+test('a self-registered user can delete their own account, a Super Admin cannot', function () {
+    seedPermissions();
+    $plain = User::factory()->create();
+    $boss = superAdmin();
+
+    $this->actingAs($boss)->delete('/profile', ['password' => 'password'])->assertSessionHasErrorsIn('userDeletion', 'password');
+    expect(User::existsById($boss->id))->toBeTrue();
+
+    $this->actingAs($plain)->delete('/profile', ['password' => 'password'])->assertRedirect('/');
+    expect(User::existsById($plain->id))->toBeFalse();
+});
+
+test('the sidebar only shows links the user may use', function () {
+    $this->actingAs(userWith('view users'))->get('/dashboard')
+        ->assertSee(route('users.index'))->assertDontSee(route('roles.index'));
+});
+
+test('the feed carries Edit and Delete only where they would work', function () {
+    $manager = userWith('view users', 'edit users', 'delete users');
+    $plain = User::factory()->create(['name' => 'Plain Person']);
+    $boss = superAdmin();
+
+    $rows = feedRows($manager, '/users');
+
+    // Match the data attribute exactly: /users/5 is also the start of /users/5/edit.
+    $deleteUrl = fn (User $user) => 'data-delete-url="'.route('users.destroy', $user->id).'"';
+    $editUrl = fn (User $user) => 'data-edit-url="'.route('users.edit', $user->id).'"';
+
+    expect(rowOf($rows, $plain->id)['action'])->toContain($editUrl($plain))->toContain($deleteUrl($plain));
+    // The Super Admin row has more access than the manager: no buttons at all.
+    expect(rowOf($rows, $boss->id)['action'])->toBe('');
+
+    // A Super Admin sees Edit on another Super Admin but never Delete.
+    $other = superAdmin();
+    $asBoss = feedRows($boss, '/users');
+    expect(rowOf($asBoss, $other->id)['action'])->toContain($editUrl($other))->not->toContain('data-delete-url')
+        ->and(rowOf($asBoss, $plain->id)['action'])->toContain($deleteUrl($plain));
+});
+
+test('Super Admin is still the protected role name', function () {
+    expect(Role::SUPER_ADMIN)->toBe('Super Admin')->and(Role::isProtectedName('Super Admin'))->toBeTrue();
+});
