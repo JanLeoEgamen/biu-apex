@@ -1,0 +1,199 @@
+/**
+ * Roles page (resources/views/roles/index.blade.php).
+ *
+ * The same shape as pages/users.js: an AJAX table, one modal for Add and Edit, a shared delete
+ * confirmation, JSON answers, a toast, and a table reload. The role form holds the grouped
+ * permission picker; boxes you may not give (AccessGuard) are rendered disabled by the server and
+ * are never touched here.
+ */
+import { makeTable } from '../ui/table';
+import { showToast } from '../ui/toast';
+import { busy, coolingDown, emit, load, messages, send, showErrors } from '../ui/ajax';
+
+const start = () => {
+    const tableElement = document.querySelector('#roles-table');
+    const addButton = document.querySelector('#add-role');
+    const form = document.querySelector('#role-form');
+    const formErrors = document.querySelector('#role-form-errors');
+    const title = document.querySelector('#role-modal-title');
+    const saveButton = document.querySelector('#role-save');
+    const deleteForm = document.querySelector('#delete-modal-form');
+    const deleteErrors = document.querySelector('#delete-modal-errors');
+    const deleteButton = document.querySelector('#delete-modal-button');
+    const deleteSubject = document.querySelector('#delete-modal-subject');
+
+    if (!tableElement || !form || !deleteForm) {
+        console.warn('The roles page is incomplete; nothing was wired.');
+
+        return;
+    }
+
+    const method = form.querySelector('input[name="_method"]');
+
+    /* ---- table ----------------------------------------------------------- */
+
+    // Two filters, applied in the browser to the feed rows: what kind of role, and whether anyone has it.
+    const filters = [
+        {
+            id: 'type',
+            label: 'Type',
+            options: [{ label: 'All', value: '' }, { label: 'Protected', value: 'protected' }, { label: 'Custom', value: 'custom' }],
+            test: (row, value) => Boolean(row.is_protected) === (value === 'protected'),
+        },
+        {
+            id: 'usage',
+            label: 'Usage',
+            options: [{ label: 'All', value: '' }, { label: 'In use', value: 'used' }, { label: 'Unused', value: 'unused' }],
+            test: (row, value) => (Number(row.users_count) > 0) === (value === 'used'),
+        },
+    ];
+
+    const table = makeTable(tableElement, {
+        order: [[0, 'asc']],
+        columns: [
+            // The server renders the name with its "protected" tag; sorting and search use the plain text.
+            { data: 'role', render: (value, type) => (type === 'display' ? value : String(value).replace(/<[^>]*>/g, '')) },
+            { data: 'permissions_count', className: 'hidden sm:table-cell' },
+            { data: 'users_count', className: 'hidden sm:table-cell' },
+            { data: 'action', orderable: false, searchable: false, className: 'whitespace-nowrap text-right' },
+        ],
+    }, filters);
+
+    const reload = () => table.ajax.reload(null, false);
+
+    /* ---- the form modal -------------------------------------------------- */
+
+    const boxes = () => form.querySelectorAll('input[type="checkbox"][name="permissions[]"]');
+
+    const open = (mode, record = null, updateUrl = null) => {
+        form.reset();
+        showErrors(formErrors, []);
+
+        const editing = mode === 'edit';
+
+        form.action = editing ? updateUrl : form.dataset.storeUrl;
+        method.disabled = !editing;
+        title.textContent = editing ? title.dataset.editTitle : title.dataset.createTitle;
+        saveButton.textContent = editing ? saveButton.dataset.editLabel : saveButton.dataset.createLabel;
+
+        const granted = (record?.permissions ?? []).map(Number);
+
+        boxes().forEach((box) => { box.checked = granted.includes(Number(box.value)); });
+
+        if (editing) {
+            form.elements.name.value = record.name ?? '';
+        }
+
+        emit('open-modal', 'role-modal');
+    };
+
+    addButton?.addEventListener('click', () => open('create'));
+
+    document.addEventListener('click', async (event) => {
+        const button = event.target.closest('[data-row-action]');
+
+        if (!button || button.disabled || coolingDown(button)) {
+            return;
+        }
+
+        if (button.dataset.rowAction === 'edit') {
+            const done = busy(button);
+
+            try {
+                const { ok, payload } = await load(button.dataset.editUrl);
+
+                if (!ok) {
+                    showToast(messages(payload)[0] ?? 'Unable to load this role.', 'error');
+
+                    return;
+                }
+
+                open('edit', payload, button.dataset.updateUrl);
+            } finally {
+                done();
+            }
+
+            return;
+        }
+
+        if (button.dataset.rowAction === 'delete') {
+            deleteForm.action = button.dataset.deleteUrl;
+            deleteSubject.textContent = button.dataset.name ?? '';
+            showErrors(deleteErrors, []);
+            emit('open-modal', 'delete-confirmation-modal');
+        }
+    });
+
+    /* ---- saving ---------------------------------------------------------- */
+
+    let saving = false;
+
+    form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+
+        if (saving) {
+            return;
+        }
+
+        saving = true;
+        showErrors(formErrors, []);
+
+        const done = busy(saveButton);
+
+        try {
+            const { ok, payload } = await send(form);
+
+            if (!ok) {
+                showErrors(formErrors, messages(payload));
+
+                return;
+            }
+
+            emit('close-modal', 'role-modal');
+            showToast(payload.message);
+            reload();
+        } finally {
+            saving = false;
+            done();
+        }
+    });
+
+    /* ---- deleting -------------------------------------------------------- */
+
+    let deleting = false;
+
+    deleteForm.addEventListener('submit', async (event) => {
+        event.preventDefault();
+
+        if (deleting) {
+            return;
+        }
+
+        deleting = true;
+
+        const done = busy(deleteButton);
+
+        try {
+            const { ok, payload } = await send(deleteForm);
+
+            if (!ok) {
+                showErrors(deleteErrors, messages(payload));
+
+                return;
+            }
+
+            emit('close-modal', 'delete-confirmation-modal');
+            showToast(payload.message);
+            reload();
+        } finally {
+            deleting = false;
+            done();
+        }
+    });
+};
+
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', start);
+} else {
+    start();
+}

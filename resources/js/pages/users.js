@@ -1,0 +1,213 @@
+/**
+ * Users page (resources/views/users/index.blade.php).
+ *
+ * Same shape as Cucina's pages/users.js: the table is fed by UserController@index over AJAX,
+ * Add and Edit open ONE modal (the form's action and `_method` are switched for the mode), Delete
+ * asks first in the shared confirmation modal, and every write is a fetch that answers JSON
+ * ({ status, message } or a 422 with `errors`). After a write the toast says what happened and
+ * the table reloads in place: the page itself never reloads.
+ */
+import { makeTable } from '../ui/table';
+import { showToast } from '../ui/toast';
+import { busy, coolingDown, emit, escapeHtml, load, messages, send, showErrors } from '../ui/ajax';
+
+const start = () => {
+    const tableElement = document.querySelector('#users-table');
+    const addButton = document.querySelector('#add-user');
+    const form = document.querySelector('#user-form');
+    const formErrors = document.querySelector('#user-form-errors');
+    const title = document.querySelector('#user-modal-title');
+    const saveButton = document.querySelector('#user-save');
+    const rolesBox = document.querySelector('#user-roles');
+    const ownNote = document.querySelector('#user-own-roles-note');
+    const deleteForm = document.querySelector('#delete-modal-form');
+    const deleteErrors = document.querySelector('#delete-modal-errors');
+    const deleteButton = document.querySelector('#delete-modal-button');
+    const deleteSubject = document.querySelector('#delete-modal-subject');
+
+    if (!tableElement || !form || !deleteForm) {
+        console.warn('The users page is incomplete; nothing was wired.');
+
+        return;
+    }
+
+    const method = form.querySelector('input[name="_method"]');
+    const password = form.querySelector('input[name="password"]');
+
+    /* ---- table ----------------------------------------------------------- */
+
+    // Filter by role: one pill per role (the view lists them all, not just the ones in use) plus "All".
+    const roleNames = JSON.parse(tableElement.dataset.filterRoles ?? '[]');
+
+    const filters = [{
+        id: 'role',
+        label: 'Role',
+        options: [{ label: 'All', value: '' }, ...roleNames.map((name) => ({ label: name, value: name }))],
+        test: (row, value) => (row.role_names ?? []).includes(value),
+    }];
+
+    const table = makeTable(tableElement, {
+        order: [[0, 'asc']],
+        columns: [
+            { data: 'name', render: (value, type) => (type === 'display' ? '<span class="font-medium text-slate-800 dark:text-slate-100">' + escapeHtml(value) + '</span>' : value) },
+            { data: 'email', className: 'hidden sm:table-cell' },
+            // Rendered by the server (chips); sorting markup would mean nothing.
+            { data: 'roles', orderable: false },
+            { data: 'action', orderable: false, searchable: false, className: 'whitespace-nowrap text-right' },
+        ],
+    }, filters);
+
+    const reload = () => table.ajax.reload(null, false);
+
+    /* ---- the form modal -------------------------------------------------- */
+
+    const boxes = () => form.querySelectorAll('input[type="checkbox"][name="roles[]"]');
+
+    // Put the form in create or edit mode. A blank password means "keep the stored one" on the server.
+    const open = (mode, record = null, updateUrl = null) => {
+        form.reset();
+        showErrors(formErrors, []);
+
+        const editing = mode === 'edit';
+
+        form.action = editing ? updateUrl : form.dataset.storeUrl;
+        method.disabled = !editing;
+        password.required = !editing;
+        title.textContent = editing ? title.dataset.editTitle : title.dataset.createTitle;
+        saveButton.textContent = editing ? saveButton.dataset.editLabel : saveButton.dataset.createLabel;
+
+        const picked = (record?.roles ?? []).map(Number);
+
+        boxes().forEach((box) => { box.checked = picked.includes(Number(box.value)); });
+
+        // Your own roles never change (the server refuses it); the boxes are locked to say so.
+        // They stay enabled underneath so the current ones are still submitted.
+        const own = Boolean(record?.is_own);
+
+        rolesBox.classList.toggle('pointer-events-none', own);
+        rolesBox.classList.toggle('opacity-60', own);
+        ownNote.classList.toggle('hidden', !own);
+
+        if (editing) {
+            form.elements.name.value = record.name ?? '';
+            form.elements.email.value = record.email ?? '';
+        }
+
+        emit('open-modal', 'user-modal');
+    };
+
+    addButton?.addEventListener('click', () => open('create'));
+
+    // Rows are injected by DataTables, so the row actions are handled by delegation.
+    document.addEventListener('click', async (event) => {
+        const button = event.target.closest('[data-row-action]');
+
+        if (!button || button.disabled || coolingDown(button)) {
+            return;
+        }
+
+        if (button.dataset.rowAction === 'edit') {
+            // Labelled and blocked while the record is fetched, so a click cannot queue behind the one running.
+            const done = busy(button);
+
+            try {
+                const { ok, payload } = await load(button.dataset.editUrl);
+
+                if (!ok) {
+                    showToast(messages(payload)[0] ?? 'Unable to load this user.', 'error');
+
+                    return;
+                }
+
+                open('edit', payload, button.dataset.updateUrl);
+            } finally {
+                done();
+            }
+
+            return;
+        }
+
+        if (button.dataset.rowAction === 'delete') {
+            deleteForm.action = button.dataset.deleteUrl;
+            deleteSubject.textContent = button.dataset.name ?? '';
+            showErrors(deleteErrors, []);
+            emit('open-modal', 'delete-confirmation-modal');
+        }
+    });
+
+    /* ---- saving ---------------------------------------------------------- */
+
+    let saving = false;
+
+    form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+
+        // A second submit while the request is in flight would save twice.
+        if (saving) {
+            return;
+        }
+
+        saving = true;
+        showErrors(formErrors, []);
+
+        const done = busy(saveButton);
+
+        try {
+            const { ok, payload } = await send(form);
+
+            if (!ok) {
+                // The modal stays open with the input and the errors.
+                showErrors(formErrors, messages(payload));
+
+                return;
+            }
+
+            emit('close-modal', 'user-modal');
+            showToast(payload.message);
+            reload();
+        } finally {
+            saving = false;
+            done();
+        }
+    });
+
+    /* ---- deleting (a soft delete on the server, then the row leaves the table) ---- */
+
+    let deleting = false;
+
+    deleteForm.addEventListener('submit', async (event) => {
+        event.preventDefault();
+
+        if (deleting) {
+            return;
+        }
+
+        deleting = true;
+
+        const done = busy(deleteButton);
+
+        try {
+            const { ok, payload } = await send(deleteForm);
+
+            if (!ok) {
+                showErrors(deleteErrors, messages(payload));
+
+                return;
+            }
+
+            emit('close-modal', 'delete-confirmation-modal');
+            showToast(payload.message);
+            reload();
+        } finally {
+            deleting = false;
+            done();
+        }
+    });
+};
+
+// A full page load per visit, so there is nothing to tear down: start when the DOM is ready.
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', start);
+} else {
+    start();
+}
