@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\ApplySystemConfiguration;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -21,6 +22,8 @@ return Application::configure(basePath: dirname(__DIR__))
             'permission' => PermissionMiddleware::class,
             'role_or_permission' => RoleOrPermissionMiddleware::class,
         ]);
+
+        $middleware->web(append: ApplySystemConfiguration::class);
     })
     ->withExceptions(function (Exceptions $exceptions) {
         //
