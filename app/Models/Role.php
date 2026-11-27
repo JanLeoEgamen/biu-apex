@@ -20,13 +20,25 @@ class Role extends SpatieRole
     public const PERMISSIONS = [
         'view roles', 'create roles', 'edit roles', 'delete roles',
         'view users', 'create users', 'edit users', 'delete users',
+        'view system configuration', 'edit system configuration',
+        'view syncs', 'run reporting summaries', 'run egg purchase', 'run dtr sts',
+        'view schedules', 'edit schedules',
+        'run-white mplf', 'run-brown mplf', 'run-white clf', 'run-brown clf',
+        'run-white rmf', 'run-brown rmf', 'run-white mrlf', 'run-brown mrlf',
+        'run-white splf', 'run-brown splf', 'run-white vlf', 'run-brown vlf',
+        'run-planning mplf', 'run-planning clf', 'run-planning rmf',
+        'run-planning mrlf', 'run-planning splf', 'run-planning vlf',
+        'run-daily mplf', 'run-daily clf', 'run-daily rmf', 'run-daily mrlf',
+        'run-daily splf', 'run-daily vlf', 'run-daily cebu',
     ];
 
     // How the roles page groups the permissions: section => the resources in it (the word after the
     // action in a permission name). Only the picker's layout; nothing is checked against it. A new
     // resource with no section is listed under "Other".
     public const PERMISSION_SECTIONS = [
-        'Administration' => ['roles', 'users'],
+        'Administration' => ['roles', 'users', 'system configuration'],
+        'Syncs' => ['syncs', 'schedules', 'reporting summaries', 'egg purchase', 'dtr sts'],
+        'Farms' => ['mplf','clf', 'rmf', 'mrlf', 'splf', 'vlf', 'cebu'],
     ];
 
     // The seeded role that holds every permission. Nothing in the app can edit or delete it.
@@ -194,7 +206,8 @@ class Role extends SpatieRole
             $groups[] = [
                 'label' => $section,
                 'resources' => array_map(fn (string $resource) => [
-                    'label' => Str::headline($resource),
+                    // Farm codes are initials, so they are shown in capitals.
+                    'label' => $section === 'Farms' ?strtoupper($resource) : Str::headline($resource),
                     'permissions' => $tree[$section][$resource],
                 ], $names),
             ];

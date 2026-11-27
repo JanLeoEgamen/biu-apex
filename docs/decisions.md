@@ -62,7 +62,7 @@ Format: **what we chose**, **why**, **what it costs us**.
 
 - **Chose:** the owner asked to follow `cucina-ordering-management-system`. Adopted: AJAX pages with a Yajra DataTables feed, JSON responses and a JS module per page (D-011); query-builder models with static methods; raw-int `{id}` routes with `whereNumber`; `permission:` middleware per action in each controller; permissions named `<action> <resource>` in `Role::PERMISSIONS`; `AccessGuard` ("nobody gives, changes or removes more than they have"); soft-deleted users; a protected `Super Admin` role that holds every permission; `PermissionSeeder` + `UserSeeder` with an owner from `SEED_OWNER_*`; required roles on the user form; own roles never change; a grouped permission picker with locked boxes; and the tests that prove each rule.
 - **Why:** one architecture across the owner's projects, and it closes this project's own gap (KI-009: `roles.update` could grant any permission). `AccessGuard` also replaced the `Super Admin`-only special cases with one rule.
-- **Left out on purpose** (each is in `known-issues.md`): Cucina's **right-hand drawers** (this app uses centered modals) and its **save-confirmation step** (KI-013); **`TableCache` / `AuthCache` / cached user provider** (a performance layer for a remote database, KI-012); **soft navigation** (every page is a normal page load, KI-013); **`is_active` flags**; the **Customer role** and sign-up role (this project has no customer concept yet); company and employee-id fields (Cucina's domain).
+- **Left out on purpose** (each is in `known-issues.md`): Cucina's **right-hand drawers** (this app uses centered modals) and its **save-confirmation step** (KI-013); **`TableCache` / `AuthCache` / cached user provider** (a performance layer for a remote database, KI-012); **soft navigation** (later added without Cucina's code, D-013); **`is_active` flags**; the **Customer role** and sign-up role (this project has no customer concept yet); company and employee-id fields (Cucina's domain).
 - **Cost:** two renames (permissions and the role) done in place by a data migration, and a rewrite of the first version of the feature and its tests. Cucina's UI is not matched pixel for pixel.
 
 ## D-011 AJAX modals, one view per resource, a collapsible sidebar, a softer palette (2026-11-27)
@@ -76,3 +76,33 @@ Format: **what we chose**, **why**, **what it costs us**.
 - **Chose:** a light/dark button in the top bar, with dark mode driven by a `.dark` class on `<html>` (`darkMode: 'class'`), remembered in `localStorage` and applied before first paint. The font is Poppins. The account menu moved from the sidebar's bottom to the top bar's right, beside the toggle.
 - **Why:** the owner asked for the button, the font and the account menu in the upper right. The first version of the theme followed the operating system through `prefers-color-scheme`, which a button cannot override, so every dark rule was rewritten as `.dark …`.
 - **Cost:** dark styles must be written the class way everywhere, including markup built in controllers and JS (a missing `dark:` variant gives unreadable text). Poppins is loaded from the `fonts.bunny.net` CDN (the same source Breeze used), so it needs a network; offline the system sans is used.
+## D-013 AJAX page switching, written by hand (2026-11-27)
+
+- **Chose:** the owner asked that switching pages not reload the browser. A small module, `resources/js/ui/navigate.js`, fetches the server-rendered page and swaps the content and the menu; Alpine initialises the new markup by itself.
+- **Over:** Turbo Drive or Livewire's `wire:navigate` (a new dependency for a handful of in-app links, and the page modules would still need the same changes), and a SPA (D-007 still holds).
+- **Cost:** page modules must cope with running once per browser session (`frontend.md`, "AJAX page switching"). Only links marked `data-nav` are covered; form submits still reload. There is no loading indicator and Back does not restore the scroll position.
+
+## D-014 First and last name in two columns (2026-11-27)
+
+- **Chose:** the owner asked to normalize `users`. `name` became `first_name` and `last_name`, both required on every form. `$user->name` and the feed's `name` are computed, so the screens read as before.
+- **Migrating:** existing names split at the **last** space, which fits "Jan Leo Egamen" (a two-word first name). A two-word surname such as "Dela Cruz" comes out wrong and is corrected by hand.
+- **Cost:** a person with a single name must still fill in a last name the next time their record is saved.
+
+## D-015 System name and logo in a `settings` table, applied through config (2026-11-27)
+
+- **Chose:** a key => value `settings` table, a web middleware that copies the values into config, and a plain full-page form. The logo is a file on the `public` disk.
+- **Why:** every view already reads `config('app.name')`, so none had to change. A full reload redraws the sidebar, top bar and title, which AJAX page switching leaves in place. A middleware, not a provider, so artisan works before the table exists.
+- **Cost:** one query per web request (no caching, KI-012), a `php artisan storage:link` on every machine, and console or queued mail would still use `APP_NAME` (none exists today).
+
+## D-016 MergePoint syncs run from the app, queued, one permission per farm and colour (2026-11-27)
+
+- **Chose:** the owner asked that teammates run their own syncs instead of asking for an Apps Script run. The app calls MergePoint itself from a queued job; each farm and colour has its own permission and the summary refresh another; the weekly schedule stays in Apps Script.
+- **Over:** calling the Apps Script as a web app (a second place to secure, and no per-item history), or running inside the web request (a sync can take minutes).
+- **Token:** cached for 23 hours instead of requested per call as the script did, because MergePoint allows only a few requests a minute and the token lasts 24 hours.
+- **Cost:** a queue worker must be running; the farm list is written twice (`config/mergepoint.php` and the permissions, tied together by a test); item permissions are checked in the action, not in `middleware()`.
+
+## D-017 Schedules in the app, behind a master switch (2026-11-27)
+
+- **Chose:** the owner asked for a scheduler per item with an on/off switch in System Configuration. This replaces the part of D-016 that kept the schedule in Apps Script (the Apps Script trigger stays until someone deletes it).
+- **How:** weekdays and one time per item; off by default at both levels; a run belongs to whoever set the schedule and needs their permission each time; late by more than 10 minutes means skipped.
+- **Cost:** a third process (or cron) must run, and the app must be on an always-on server before the schedule can be trusted.

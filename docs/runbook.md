@@ -12,7 +12,10 @@ Nothing has been deployed yet, so the deploy section is a checklist derived from
 | `APP_DEBUG` | `true` | **`false`**, or error pages leak config and stack traces |
 | `APP_KEY` | `php artisan key:generate` | generate once, keep stable; changing it logs everyone out and breaks encrypted data |
 | `DB_*` | root, empty password on a shared local server | a dedicated DB user with a password and only this database (KI-004) |
-| `SESSION_DRIVER`, `CACHE_STORE`, `QUEUE_CONNECTION` | `database` | `database` works; a queue worker must be running if jobs are ever dispatched |
+| `SESSION_DRIVER`, `CACHE_STORE`, `QUEUE_CONNECTION` | `database` | `database` works; **a queue worker must be running**, or syncs stay `Queued` |
+| `MERGEPOINT_CLIENT_ID`, `MERGEPOINT_CLIENT_SECRET`, `EPP_<FARM>_GOOGLE_SHEET_ID` (six), `FARM_PLANNING_<FARM>_GOOGLE_SHEET_ID` (six), `DAILY_FARM_GOOGLE_SHEET_ID`, `MPLF_H1_10_GOOGLE_SHEET_ID`, `MPLF_H11_20_GOOGLE_SHEET_ID` | from the Apps Script properties | the same |
+| `MERGEPOINT_TEST_MODE` | `true` (nothing is sent) | only the starting value: use the **Test mode** switch in System Configuration |
+| `MERGEPOINT_TIMEZONE` | `Asia/Manila` (decides which month is synced) | the same |
 | `MAIL_MAILER` | `log` | a real mailer, needed for password resets (`POST /forgot-password`) |
 
 ## Deploy checklist
@@ -23,10 +26,36 @@ Run in this order. Take a database backup first (below).
 2. `npm ci && npm run build` (the `public/build` folder is git-ignored, so it must be built on the server or in CI)
 3. `php artisan migrate --force`
 4. **`php artisan db:seed --class=PermissionSeeder --force`**. This is the step people forget: a new permission in `Role::PERMISSIONS` does nothing until it is in the DB, and `Super Admin` does not hold it until this runs (it re-syncs that role). It is idempotent and creates no accounts.
-5. `php artisan config:cache && php artisan route:cache && php artisan view:cache` (`route:cache` was tried locally and works)
-6. If a queue worker is running, `php artisan queue:restart`.
+5. `php artisan storage:link` (once per server; without it the uploaded logo is a broken image). `storage/app/public` must be writable and must survive deploys.
+6. `php artisan config:cache && php artisan route:cache && php artisan view:cache` (`route:cache` was tried locally and works)
+7. Keep **one** queue worker running under a process manager: `php artisan queue:work --tries=1`. One worker runs syncs one at a time, which is what spaces the calls to MergePoint. Run `php artisan queue:restart` after each deploy and after any `.env` change (a worker keeps the old config).
 
 Smoke test after deploying: sign in, open `GET /users` and `GET /roles`, and confirm a user with no role gets `403` on both.
+
+## Syncs
+
+- **A run stays `Queued`**: no worker is running (`composer dev` starts one, or `php artisan queue:work`).
+- **A run stays `Running` or `Stopping`** after the worker was killed: after 11 silent minutes, **Stop** closes it (it stops blocking its item by itself after 2 hours). Check the data in MergePoint before running it again.
+- **Stop did not stop it**: the request had already been sent. MergePoint finishes it regardless.
+- **First live use**: fill `.env`, `php artisan config:clear`, restart the worker, switch **Test mode** off in System Configuration (no restart needed for that), then run one farm and colour and compare with an Apps Script run.
+- While the weekly Tuesday schedule is still in Apps Script, the app cannot see those runs: do not run by hand while they are going (about 12:00 to 13:00).
+
+## Scheduled syncs
+
+- Three things must be running: the web server, a queue worker and the scheduler (`php artisan schedule:work` locally; `composer dev` starts all three).
+- On cPanel add two cron jobs, using the same PHP 8.4 path for both:
+
+```
+* * * * * cd /home/USER/app && flock -n storage/framework/queue.lock php artisan queue:work --tries=1 --max-time=55 >/dev/null 2>&1
+* * * * * cd /home/USER/app && php artisan schedule:run >/dev/null 2>&1
+```
+
+- Nothing runs until **System Configuration → Allow scheduled syncs** is on and the item is switched on under `/schedules`.
+- Delete the matching Apps Script trigger (`prepareEPP`; for farm planning the weekly `prepareFarmPlanning` and any pending `runFarmPlanning<FARM>`) first, or the sync runs twice.
+- The farm planning script ran every Tuesday around 12:00, one farm every 3 minutes: on `/schedules` that is Tue 12:03 (MPLF), 12:06 (CLF), 12:09 (RMF), 12:12 (MRLF), 12:15 (SPLF), 12:18 (VLF).
+- Daily farm: also delete the weekly `prepareWeeklyTrigger` and any pending `runDailyFarm...` triggers. The script says 09:00, one job every 3 minutes: 09:03 (RMF), 09:06 (MRLF), 09:09 (VLF), 09:12 (CLF), 09:15 (SPLF), 09:18 (CEBU), 09:21 (MPLF H1-10), 09:24 (MPLF H11-20). The weekday is not in the script; read it from the Apps Script trigger.
+- A run more than 10 minutes late (server down) is skipped, not caught up.
+- **Nothing ran?** Read the **Scheduler log** on `/schedules`: it says when the scheduler last checked in, and why a due schedule did not fire (it is off, or the master switch is).
 
 ## First super-admin in production
 
@@ -35,7 +64,8 @@ Set the owner in `.env` before seeding (see `config/seed.php`):
 ```
 SEED_OWNER_EMAIL=owner@yourcompany.com
 SEED_OWNER_PASSWORD=choose-a-long-one     # leave empty to get a random one printed once
-SEED_OWNER_NAME="Your Name"
+SEED_OWNER_FIRST_NAME="Your"
+SEED_OWNER_LAST_NAME="Name"
 ```
 
 then `php artisan db:seed --force` (after `config:cache`, run `config:cache` again whenever these change). The seeder creates the owner as `Super Admin` **only if that email has no account yet**, and creates `test@example.com` only when `APP_ENV` is `local` or `testing`. Once in, manage everyone from `/users`.
@@ -69,6 +99,8 @@ Not automated (see `known-issues.md`). Minimum before any deploy that runs a mig
 ```
 mysqldump -u <user> -p biu-mergepoint-sync > backup-YYYYMMDD.sql
 ```
+
+The database does not hold the uploaded logo: copy `storage/app/public` too.
 
 Never run the test suite against the production database: `RefreshDatabase` drops every table. Tests use `biu-mergepoint-sync_test` through `phpunit.xml`.
 

@@ -1,11 +1,11 @@
 # Frontend
 
-Server-rendered Blade shell with Alpine.js for small interactions (sidebar, modals) and Tailwind for styling. The Users and Roles pages are **AJAX**: one Blade view each, a JSON table feed, modals for create / edit / delete, and a JS module per page. No SPA. Updated when: any view, component, nav link, JS module or build config changes.
+Server-rendered Blade shell with Alpine.js for small interactions (sidebar, modals) and Tailwind for styling. The Users and Roles pages are **AJAX**: one Blade view each, a JSON table feed, modals for create / edit / delete, and a JS module per page. Moving between pages is also AJAX (`ui/navigate.js`), with the pages still rendered by the server. No SPA framework. Updated when: any view, component, nav link, JS module or build config changes.
 
 ## Build
 
 - `npm run dev` (Vite dev server) or `npm run build` (writes `public/build`, git-ignored). After editing a view, a class or a JS module without `npm run dev` running, rebuild.
-- `vite.config.js` lists the entry points: `resources/css/app.css`, `resources/js/app.js`, and one module per AJAX page (`resources/js/pages/users.js`, `roles.js`). A new page module must be added there, and loaded by its view with `@vite('resources/js/pages/<name>.js')`, so the table library is only downloaded on pages that show a table.
+- `vite.config.js` lists the entry points: `resources/css/app.css`, `resources/js/app.js`, and one module per AJAX page (`resources/js/pages/users.js`, `roles.js`, `syncs.js`, `schedules.js`). A new page module must be added there, and loaded by its view with `@vite('resources/js/pages/<name>.js')`, so the table library is only downloaded on pages that show a table.
 - `tailwind.config.js` scans `resources/views/**/*.blade.php`, **`app/Http/Controllers/**/*.php` and `resources/js/**/*.js`**. The last two matter: the table's Edit/Delete buttons and role chips are built in the controllers, and the toast in JS. A class used only there is purged from the build if those paths are not scanned.
 - Libraries: `datatables.net` + `datatables.net-dt` (browser table), Alpine 3, Tailwind 3. The server side of the table is `yajra/laravel-datatables-oracle` (Composer).
 
@@ -13,19 +13,32 @@ Server-rendered Blade shell with Alpine.js for small interactions (sidebar, moda
 
 | File | Purpose |
 |---|---|
-| `resources/js/app.js` | starts Alpine on `window.Alpine` |
+| `resources/js/app.js` | starts Alpine on `window.Alpine` and loads `ui/navigate.js` |
+| `resources/js/ui/navigate.js` | AJAX page switching (below) |
 | `resources/js/bootstrap.js` | configures axios (CSRF header) |
-| `resources/js/ui/ajax.js` | shared by the AJAX pages: `send(form)` (POST with `_method`), `load(url)`, `messages()` (reads a 422 `errors` or a `{message}`), `showErrors()`, `busy()` (disables a button and shows its loading label), `coolingDown()` (ignores a click for 600 ms), `emit()` (opens or closes an Alpine modal by name) |
+| `resources/js/ui/ajax.js` | shared by the AJAX pages: `send(form)` (POST with `_method`), `load(url)`, `messages()` (reads a 422 `errors` or a `{message}`), `showErrors()`, `busy()` (disables a button and shows its loading label), `coolingDown()` (ignores a click for 600 ms), `emit()` (opens or closes an Alpine modal by name), `confirmInline()` (swaps a modal form's buttons for its confirm bar) |
+| `resources/js/ui/confirm.js` | asks before a plain form marked `data-confirm="question"` is submitted, in the layout's `confirm-modal` (loaded once by `app.js`) |
 | `resources/js/ui/toast.js` | `showToast(message, 'success' \| 'error')`: a card in `#toast-stack` that slides in, counts down (pausing under the pointer), never stacks the same message twice and shows at most three |
-| `resources/js/ui/table.js` | `makeTable(element, options)`: the one DataTable setup (AJAX endpoint from `data-endpoint`, search, paging, the staggered row animation) the **filter bar** (`filters` argument: `{ id, label, options, test(row, value) }`, applied in the browser through DataTables' fixed searches, so filters combine with each other and with the search box) above the table, and the **"Show 10 · 25 · 50 · 100" pill group** below it next to the entry count and paging. It replaces DataTables' native page-length `<select>` |
-| `resources/js/pages/users.js` | the Users page: table, a **Role** filter (one pill per role, from `data-filter-roles`), one Add/Edit modal, delete confirmation, save over `fetch`, reload the table in place |
+| `resources/js/ui/table.js` | `makeTable(element, options)`: the one DataTable setup (AJAX endpoint from `data-endpoint`, search, paging, the staggered row animation) the **filter bar** (`filters` argument: `{ id, label, options, test(row, value) }`, each a themed dropdown, applied in the browser through DataTables' fixed searches, so filters combine with each other and with the search box) above the table, and the **"Show 10 · 25 · 50 · 100" pill group** below it next to the entry count and paging. It replaces DataTables' native page-length `<select>` |
+| `resources/js/pages/users.js` | the Users page: table, a **Role** filter (a dropdown listing every role, from `data-filter-roles`), one Add/Edit modal, delete confirmation, save over `fetch`, reload the table in place |
+| `resources/js/pages/syncs.js` | the Syncs page: a run button fills the confirmation modal, posts `scripts[]`, and the history table reloads every 5 s while a run is queued or running. The **Live log** panel (`#sync-log`) polls `GET /syncs/log` and follows the newest line unless you scrolled up. A **Text / Table** switch (`#log-view`, remembered in `localStorage` key `log-view`) shows the same lines as a plain table: a successful run's rows are green, a failed run's red, and a started, unfinished run has a spinner on its newest line. A row's **Log** button opens that run's log in a modal (`log-modal`), updated every 1.5 s while the run is unfinished; **Stop** posts the hidden `#stop-form` at once, with no confirmation. Both timers stop on `page-leave` |
+| `resources/js/pages/schedules.js` | the Schedules page: the table, and the Edit modal filled from the row button's data attributes, saved with the inline confirmation. Polls `GET /schedules/log` every 10 s for the **Scheduler log** box, the last-checked time and the not-running warning. A never-saved item opens with the on switch ticked |
 | `resources/js/pages/roles.js` | the same for Roles, with **Type** (Protected / Custom) and **Usage** (In use / Unused) filters, plus the permission picker |
 
 A page module follows Cucina's `pages/users.js`: delegated clicks on `[data-row-action]` buttons (the rows are injected by DataTables), a `busy()` button while a request runs, the modal stays open with the server's errors on a failure, and on success it closes, toasts the server's `message` and reloads the table.
 
+## AJAX page switching
+
+A link marked `data-nav` (every `<x-side-link>`, the brand and the account menu's Profile) is fetched with `fetch`, and only the elements marked `data-nav-swap` are replaced, matched by `id`: `#page` (header and content), `#sidebar-nav` and `#account-profile-link`. The sidebar, top bar, toasts and theme stay; the address bar, title and Back / Forward follow. A response that is not an app page (signed out, `403`, `500`, no network) falls back to a normal page load. Form submits (profile, log out) are still normal browser requests.
+
+Rules for anything new on a page:
+- The browser never reloads, so a module runs **once** and stays loaded. It must call `start` now and on `page-load`, and return early when its page is not on screen.
+- Bind delegated listeners to an element inside the page, never to `document` or `window`, or they pile up on every visit. Anything that must be torn down listens for `page-leave` (`makeTable` destroys its table there).
+- An inline `<script>` inside page content does **not** run after a switch. Use a module or Alpine.
+
 ## Layout: the collapsible sidebar
 
-`resources/views/layouts/app.blade.php` wraps every signed-in page: a fixed sidebar (`layouts/sidebar.blade.php`) and the page area. Alpine state on the wrapper: `collapsed` (desktop: icons only, width animates 256px to 76px over 300ms, remembered in `localStorage` key `sidebar-collapsed`) and `mobile` (below `lg` the sidebar is a slide-in drawer opened from the top bar, with a blurred backdrop, closed by the backdrop or Escape). Each link is `<x-side-link>` and shows only to people who may open it (`@can('view users')`). The **top bar** (sticky, every screen size) carries, on the right, the **dark-mode button** and the **account menu**: an avatar and name that open an animated dropdown with Profile and Log out (Escape or a click outside closes it). On phones the left of the top bar holds the menu button and the brand. A new page = one more `<x-side-link>` in `sidebar.blade.php`, wrapped in `@can`.
+`resources/views/layouts/app.blade.php` wraps every signed-in page: a fixed sidebar (`layouts/sidebar.blade.php`) and the page area. Alpine state on the wrapper: `collapsed` (desktop: icons only, width animates 256px to 76px over 300ms, remembered in `localStorage` key `sidebar-collapsed`) and `mobile` (below `lg` the sidebar is a slide-in drawer opened from the top bar, with a blurred backdrop, closed by the backdrop or Escape). One round button on the sidebar's right edge collapses and expands it (desktop only), in the same place in both states. Each link is `<x-side-link>` and shows only to people who may open it (`@can('view users')`). The **top bar** (sticky, every screen size) carries, on the right, the **dark-mode button** and the **account menu**: an avatar and name that open an animated dropdown with Profile and Log out (Escape or a click outside closes it). On phones the left of the top bar holds the menu button and the brand. A new page = one more `<x-side-link>` in `sidebar.blade.php`, wrapped in `@can`.
 
 `resources/views/layouts/guest.blade.php` is the signed-out shell (login, register).
 
@@ -36,7 +49,7 @@ The Users and Roles features are **one view each, nothing else**: the table, the
 | File | Page |
 |---|---|
 | `resources/views/welcome.blade.php` | public landing page at `GET /` |
-| `resources/views/dashboard.blade.php` | `GET /dashboard` |
+| `resources/views/dashboard.blade.php` | `GET /dashboard`: stat tiles (queued or running, succeeded and failed today, schedules on) and a Recent runs table, each shown only with `view syncs` or `view schedules`. No module: it updates on the next visit |
 | `resources/views/auth/login.blade.php` | login |
 | `resources/views/auth/register.blade.php` | registration |
 | `resources/views/auth/forgot-password.blade.php` | request reset link |
@@ -47,13 +60,18 @@ The Users and Roles features are **one view each, nothing else**: the table, the
 | `resources/views/profile/partials/update-profile-information-form.blade.php` | name and email form |
 | `resources/views/profile/partials/update-password-form.blade.php` | change password form |
 | `resources/views/profile/partials/delete-user-form.blade.php` | delete account form with confirmation modal |
-| `resources/views/users/index.blade.php` | `GET /users`: the table (name, email, role chips, Edit and Delete only on accounts you cover), the user modal (name, email, password, role boxes limited to roles you may give; your own roles show locked) and the delete confirmation |
+| `resources/views/users/index.blade.php` | `GET /users`: the table (name, email, role chips, Edit and Delete only on accounts you cover), the user modal (first name, last name, email, password, role boxes limited to roles you may give; your own roles show locked) and the delete confirmation |
 | `resources/views/roles/index.blade.php` | `GET /roles`: the table (a protected role is tagged and has no buttons), the role modal with the grouped permission picker from `Role::permissionGroups()` (section, a row per resource, a box per action, boxes you may not give disabled) and the delete confirmation |
+| `resources/views/syncs/index.blade.php` | four pages, each with its own live log and history, a test-mode notice and the run confirmation modal, drawing only what you may run. `GET /syncs` (**EPP Sync**): a card per farm with White / Brown / Both, an Egg purchase card. `GET /syncs/daily-farm` (**Daily Farm**): the same cards, one per job. `GET /syncs/data-updates` (**Data Updates**): the DTR STS card (date box, default yesterday, `data-date-from` tells the module to send it) and the Refresh reporting summaries card. `GET /syncs/farm-planning` (**Farm Planning**): a card per farm with Run, and an All farms card with Run all. All four sidebar links under `view syncs` |
+| `resources/views/schedules/index.blade.php` | `GET /schedules`: warnings (switch off, scheduler not running, test mode), one row per sync item, the Edit modal (on, days, time). Sidebar link under `view schedules` |
+| `resources/views/system-configuration/index.blade.php` | system name, logo and the **Test mode** and **Allow scheduled syncs** switches (`<x-toggle>`; plain full-page form, not AJAX), at `GET /system-configuration` |
 
 ## Shared components (`resources/views/components/`)
 
 - `modal` (Breeze's, restyled): Alpine, opened and closed by the window events `open-modal` / `close-modal` with the modal's `name`. It sits above the sidebar (`z-[60]`).
 - `delete-confirmation-modal`: the shared "are you sure" for the AJAX pages, with fixed ids (`delete-modal-form`, `-button`, `-errors`, `-subject`) that the page modules fill in.
+- `confirm-bar`: the inline "Save these changes?" of an edit inside a modal. `confirm-modal`: the same question for plain forms, once in the app layout.
+- `toggle`: an on/off switch (a real checkbox drawn as a pill).
 - `side-link`, `brand-mark` (gradient logo tile with the app name's first letter), `theme-toggle` (the light/dark button: a sun and a moon that swap with a rotate-and-scale animation; pass placement classes).
 - Buttons: `primary-button`, `secondary-button`, `danger-button` (they apply `btn-primary`, `btn-ghost`, `btn-danger`), plus `text-input`, `input-label`, `input-error`, `auth-session-status`, `dropdown`, `dropdown-link`, `nav-link`, `responsive-nav-link`, `application-logo` (Breeze's; the last four are no longer used by a layout). Reuse them; do not hand-write input or button markup.
 
@@ -71,7 +89,9 @@ Source: uistyleguide.com/style/dimensional-layering. Depth comes from stacked su
 | `row-btn`, `row-btn-edit`, `row-btn-delete` | the small pill buttons the controllers put in table rows |
 | `side-link`, `is-active` | sidebar link and its current-page state (a gradient tint and a gradient bar) |
 | `form-errors` | the soft rose box for a modal's errors |
-| `pill-group`, `filter-bar` | a row of pills where one is active (the "Show" control and every table filter); the filter bar wraps them above the table |
+| `pill-group` | a row of pills where one is active (the "Show" rows-per-page control and the "View" table / cards control) |
+| `is-cards` | set on the table's container by `ui/table.js`: the same rows laid out as cards (header row becomes the sort buttons, cells are labelled from `data-label`, first column is the title, last holds the buttons). Remembered in `localStorage` key `table-view`, one choice for every table |
+| `filter-bar`, `filter-dropdown`, `filter-toggle`, `filter-menu` | the table filters: themed Alpine dropdowns, wrapped in a bar above the table |
 
 Colour: indigo-500 to violet-500 for the one call to action and the logo, slate for text, emerald for success toasts, rose for errors and delete. **Font:** Poppins (400 to 700), loaded from `fonts.bunny.net` in both layouts' `<head>` and set as Tailwind's `sans` family, so offline it falls back to the system sans.
 
@@ -88,4 +108,4 @@ Traps:
 
 ## UI conventions
 
-Tables live directly inside a `layer-card` with padding; DataTables is restyled in `app.css`. Destructive actions always go through the delete confirmation modal. A refusal from the server is shown inside the open modal (`form-errors`); a success is a toast. Forms are not submitted by the browser: the page module sends them with `fetch`, so a form has `novalidate` and the server is the only judge of what is valid.
+Tables live directly inside a `layer-card` with padding; DataTables is restyled in `app.css`. Destructive actions always go through the delete confirmation modal. Saving an edit asks first too: inline (`<x-confirm-bar>` plus `data-form-actions` on the button row) when the form is already in a modal, so modals never stack; `data-confirm="question"` on a plain form otherwise. Creating does not ask. A refusal from the server is shown inside the open modal (`form-errors`); a success is a toast. Forms are not submitted by the browser: the page module sends them with `fetch`, so a form has `novalidate` and the server is the only judge of what is valid.

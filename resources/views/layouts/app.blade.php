@@ -25,6 +25,7 @@
         <div x-data="{ collapsed: localStorage.getItem('sidebar-collapsed') === '1', mobile: false }"
              x-init="$watch('collapsed', value => localStorage.setItem('sidebar-collapsed', value ? '1' : '0'))"
              x-on:keydown.escape.window="mobile = false"
+             x-on:page-load.document="mobile = false"
              class="app-canvas min-h-screen">
 
             @include('layouts.sidebar')
@@ -72,7 +73,7 @@
                                 <div class="truncate text-xs text-slate-500">{{ Auth::user()->email }}</div>
                             </div>
 
-                            <a href="{{ route('profile.edit') }}" role="menuitem"
+                            <a href="{{ route('profile.edit') }}" role="menuitem" id="account-profile-link" data-nav data-nav-swap x-on:click="open = false"
                                class="mt-1 flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition duration-200 ease-out-soft hover:bg-indigo-50 hover:text-indigo-700 {{ request()->routeIs('profile.*') ? 'bg-indigo-50 text-indigo-700' : 'text-slate-600 dark:text-slate-300' }}">
                                 <svg class="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6"><path stroke-linecap="round" stroke-linejoin="round" d="M17.982 18.725A7.488 7.488 0 0012 15.75a7.488 7.488 0 00-5.982 2.975m11.963 0a9 9 0 10-11.963 0m11.963 0A8.966 8.966 0 0112 21a8.966 8.966 0 01-5.982-2.275M15 9.75a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
                                 {{ __('Profile') }}
@@ -89,6 +90,8 @@
                         </div>
                     </div>
                 </div>
+                {{-- What AJAX navigation replaces (resources/js/ui/navigate.js). --}}
+                <div id="page" data-nav-swap tabindex="-1" class="focus:outline-none">
                 <!-- Page Heading -->
                 @isset($header)
                     <header class="animate-fade-in">
@@ -102,8 +105,11 @@
                 <main class="animate-fade-up">
                     {{ $slot }}
                 </main>
+                </div>
             </div>
         </div>
+
+        <x-confirm-modal />
 
         {{-- Toasts for the AJAX pages are drawn into this stack by resources/js/ui/toast.js. --}}
         <div id="toast-stack" class="pointer-events-none fixed right-4 top-4 z-[100] flex w-80 max-w-[calc(100vw-2rem)] flex-col gap-3" aria-live="polite"></div>

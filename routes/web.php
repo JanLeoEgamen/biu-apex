@@ -1,7 +1,11 @@
 <?php
 
+use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RoleController;
+use App\Http\Controllers\ScheduleController;
+use App\Http\Controllers\SyncController;
+use App\Http\Controllers\SystemConfigurationController;
 use App\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Route;
 
@@ -9,9 +13,7 @@ Route::get('/', function () {
     return view('welcome');
 });
 
-Route::get('/dashboard', function () {
-    return view('dashboard');
-})->middleware(['auth', 'verified'])->name('dashboard');
+Route::get('/dashboard', [DashboardController::class, 'index'])->middleware(['auth', 'verified'])->name('dashboard');
 
 Route::middleware('auth')->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
@@ -37,6 +39,22 @@ Route::middleware('auth')->group(function () {
         ->whereNumber('id')->name('users.update');
     Route::delete('/users/{id}', [UserController::class, 'destroy'])
         ->whereNumber('id')->name('users.destroy');
+
+    Route::get('/syncs', [SyncController::class, 'index'])->name('syncs.index');
+    Route::get('/syncs/farm-planning', [SyncController::class, 'farmPlanning'])->name('syncs.farm-planning');
+    Route::get('/syncs/daily-farm', [SyncController::class, 'dailyFarm'])->name('syncs.daily-farm');
+    Route::get('/syncs/data-updates',[SyncController::class, 'dataUpdates'])->name('syncs.data-updates');
+    Route::get('/syncs/log', [SyncController::class, 'log'])->name('syncs.log');
+    Route::post('/syncs', [SyncController::class, 'store'])->name('syncs.store');
+    Route::post('/syncs/{id}/cancel', [SyncController::class, 'cancel'])
+        ->whereNumber('id')->name('syncs.cancel');
+
+    Route::get('/schedules', [ScheduleController::class, 'index'])->name('schedules.index');
+    Route::put('/schedules', [ScheduleController::class, 'update'])->name('schedules.update');
+    Route::get('/schedules/log', [ScheduleController::class, 'log'])->name('schedules.log');
+
+    Route::get('/system-configuration', [SystemConfigurationController::class, 'index'])->name('system-configuration.index');
+    Route::put('/system-configuration', [SystemConfigurationController::class, 'update'])->name('system-configuration.update');
 });
 
 require __DIR__.'/auth.php';

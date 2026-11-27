@@ -1,1 +1,44 @@
-1
+# Changelog
+
+Updated when: every feature, fix, error resolved, or schema or permission change.
+
+## [Unreleased]
+
+- feature: the **Dashboard** shows runs queued or running, succeeded and failed today, schedules on, and the 8 newest runs, each only to those with `view syncs` / `view schedules`.
+
+- feature: **Daily Farm** page (`/syncs/daily-farm`): eight daily farm operations jobs (`GET .../ingest/dailyFarmOperations`), **Run all** and `/schedules` (which now shows 50 rows per page). Seven `run-daily <farm>` permissions, new farm row CEBU on the roles page. Deploy: add `DAILY_FARM_GOOGLE_SHEET_ID`, `MPLF_H1_10_GOOGLE_SHEET_ID`, `MPLF_H11_20_GOOGLE_SHEET_ID` to `.env`, `php artisan db:seed --class=PermissionSeeder`, `php artisan queue:restart`.
+
+- feature: new **Data Updates** page (`/syncs/data-updates`) with the **DTR STS** update (`POST .../mergepoint/dtr_sts/update?date=`) and **Refresh reporting summaries**, moved from EPP Sync. New permission `run dtr sts`, column `sync_runs.sync_date`. `GET /syncs/log` now takes `?page=` instead of `?planning=1`. Deploy: `php artisan migrate`, `php artisan db:seed --class=PermissionSeeder`, `php artisan queue:restart`.
+
+- change: farm planning has its own page, **Farm Planning** (`/syncs/farm-planning`), and the Syncs page is now **EPP Sync**. Each shows only its own live log and history.
+
+- feature: **Farm planning** sync per farm (`GET .../ingest/farm_planning`, tab `FARM_DATASHEET`) on its page (a card per farm, plus **Run all**) and `/schedules`. Six `run-planning <farm>` permissions; the roles page section **EPP farms** is now **Farms**. Deploy: add the six `FARM_PLANNING_<FARM>_GOOGLE_SHEET_ID` keys to `.env`, `php artisan db:seed --class=PermissionSeeder`, `php artisan queue:restart`.
+
+- feature: **Egg purchase** sync (`GET .../ingest/egg_purchase` for the current month) on `/syncs` and `/schedules`, with the permission `run egg purchase`. Deploy: `php artisan db:seed --class=PermissionSeeder`, `php artisan queue:restart`.
+
+- feature: in the Live log table, successful runs are green, failed runs red, and a running run shows a spinner.
+
+- feature: the **Live log** has a **Text / Table** view switch; `GET /syncs/log` also returns `rows`.
+
+- feature: a **Scheduler log** on the Schedules page: last check-in, what was queued or skipped, and why a due schedule did not fire (`GET /schedules/log`).
+- fix: a saved schedule could look set up and never run, because "Run on this schedule" was easy to miss. The label now says what unticked means, a new schedule opens ticked, the toast says when it was saved OFF, and the not-running warning updates by itself.
+- change: the history's **Log** button opens that run's log in its own modal instead of narrowing the Live log box.
+
+- feature: **Test mode** is a switch in System Configuration. It wins over `MERGEPOINT_TEST_MODE` once saved, and the queue worker follows it without a restart.
+- error: saving a schedule always failed in the browser: `form.elements.item` is the collection's own `item()` method, so the field named `item` stayed empty. Fix: look the input up by selector. Found by the browser check.
+- feature: **Schedules** page (`/schedules`): weekdays and a time per sync item, plus **Allow scheduled syncs** in System Configuration (off by default). New table `sync_schedules`, column `sync_runs.scheduled`, permissions `view schedules` / `edit schedules`. Deploy: `php artisan migrate`, `php artisan db:seed --class=PermissionSeeder`, add the `schedule:run` cron, restart the queue worker.
+- fix: tests could have sent real MergePoint requests, because they read the live `.env`; `tests/TestCase.php` now blocks every outgoing request that is not faked.
+- error: syncs stayed in test mode after `MERGEPOINT_TEST_MODE=false`. Cause: `.vscode/settings.json` had `python.terminal.useEnvFile: true`, so the worker's terminal held the old `.env` values, which override the file. Fix: set to `false`. Because the same thing could point tests at the dev database, `tests/TestCase.php` now refuses any database whose name does not end in `_test`.
+- feature: **Stop** a sync (`POST /syncs/{id}/cancel`): a waiting run is cancelled; a running one stops only if its request has not been sent yet. Each history row also has a **Log** button for that run alone. New statuses `stopping`, `cancelled`.
+- feature: a **Live log** on the Syncs page shows each step of a run as it happens (like the Apps Script execution log). New column `sync_runs.log` and `GET /syncs/log`. Deploy: `php artisan migrate`, restart the queue worker.
+- feature: **Syncs** page (`/syncs`): run the MergePoint EPP syncs (per farm and colour) and the reporting summary refresh, with a run history. New `sync_runs` table, 14 permissions, `config/mergepoint.php`, queued job. The token is cached for 23 hours, with `401` and `429` handling. Test mode is on until `MERGEPOINT_TEST_MODE=false`. Deploy: `php artisan migrate`, `php artisan db:seed --class=PermissionSeeder`, fill the new `.env` keys, run a queue worker.
+- fix: `composer dev`'s queue listener would have killed any job after 60 s (now `--timeout=0`), and `retry_after` (now 660 s) would have handed a long job out twice.
+- feature: every table (Users, Roles) has a **View** control to switch between table and cards. The choice is remembered in the browser.
+- feature: the table filters (users **Role**; roles **Type** and **Usage**) are dropdowns instead of rows of pills. "Show" (rows per page) is unchanged.
+- feature: saving an edit now asks first. The Edit user and Edit role modals ask inline (`<x-confirm-bar>`); the system configuration, profile and password forms ask in a modal (`data-confirm`, `resources/js/ui/confirm.js`). Deletes already asked.
+- fix: Tab in a modal no longer gets stuck on a hidden button.
+- feature: System Configuration page (`/system-configuration`) to change the system's name and logo. New `settings` table and permissions `view system configuration` / `edit system configuration`. The welcome page title now follows the name. Deploy: `php artisan migrate`, `php artisan db:seed --class=PermissionSeeder`, `php artisan storage:link`.
+- schema: `users.name` is split into `first_name` and `last_name`; the users modal, register and profile forms ask for both. `SEED_OWNER_NAME` is replaced by `SEED_OWNER_FIRST_NAME` / `SEED_OWNER_LAST_NAME`. Deploy: `php artisan migrate`.
+- fix: the sidebar's expand button no longer drops under the brand and pushes the links down: one button on the sidebar's edge now collapses and expands it. Collapsed link icons are centred in their highlight.
+- feature: switching pages from the sidebar, brand or Profile link is AJAX (`resources/js/ui/navigate.js`): the browser no longer reloads. `users.js`, `roles.js` and `ui/table.js` now cope with being left and revisited (`decisions.md` D-013).
+- error: this file held only the character `1` (as committed in `e407b71`); the header was restored. Entries from before this change are not in git.

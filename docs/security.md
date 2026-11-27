@@ -24,10 +24,32 @@ Model: users get **roles**, roles get **permissions**, controllers require a per
 | `create roles` | `GET /roles/create`, `POST /roles` |
 | `edit roles` | `GET /roles/{id}/edit`, `PUT /roles/{id}` (name and permissions) |
 | `delete roles` | `DELETE /roles/{id}` |
+| `view system configuration` | `GET /system-configuration` |
+| `edit system configuration` | `PUT /system-configuration` (system name and logo shown to everyone, **test mode** and the scheduled-syncs switch) |
+| `view syncs` | `GET /syncs`, `GET /syncs/farm-planning`, `GET /syncs/daily-farm`, `GET /syncs/data-updates`, and is required (with the item's own) for `POST /syncs`. Shows everyone's run history, also the recent runs on `GET /dashboard` |
+| `run reporting summaries` | `POST /syncs` with `refresh-summaries` |
+| `run egg purchase` | `POST /syncs` with `egg-purchase` |
+| `run dtr sts` | `POST /syncs` with `dtr-sts` and a `date` |
+| `view schedules` | `GET /schedules` and `GET /schedules/log` (names the owners of schedules); the schedule count on `GET /dashboard` |
+| `edit schedules` | `PUT /schedules`, only for items you may also run |
+| `run-white mplf`, `run-brown mplf` | `POST /syncs` with `mplf-white`, `mplf-brown` |
+| `run-white clf`, `run-brown clf` | `POST /syncs` with `clf-white`, `clf-brown` |
+| `run-white rmf`, `run-brown rmf` | `POST /syncs` with `rmf-white`, `rmf-brown` |
+| `run-white mrlf`, `run-brown mrlf` | `POST /syncs` with `mrlf-white`, `mrlf-brown` |
+| `run-white splf`, `run-brown splf` | `POST /syncs` with `splf-white`, `splf-brown` |
+| `run-white vlf`, `run-brown vlf` | `POST /syncs` with `vlf-white`, `vlf-brown` |
+| `run-planning mplf`, `run-planning clf`, `run-planning rmf`, `run-planning mrlf`, `run-planning splf`, `run-planning vlf` | `POST /syncs` with that farm's `<farm>-planning` (farm planning) |
+| `run-daily mplf`, `run-daily clf`, `run-daily rmf`, `run-daily mrlf`, `run-daily splf`, `run-daily vlf`, `run-daily cebu` | `POST /syncs` with that farm's `<job>-daily`; `run-daily mplf` covers both `mplf-h1-10-daily` and `mplf-h11-20-daily` |
+
+Stopping (`POST /syncs/{id}/cancel`) needs the same item permission as running it, so a teammate with it can stop your run; the log says who did.
+
+**One exception to "permission in `middleware()`":** which item permission applies depends on the posted `scripts[]` or on the run being stopped, so `SyncController::store()` and `cancel()` check it themselves. A new write on a sync must do the same.
 
 Enforcement: each controller lists `new Middleware('permission:<name>', only: [...])` in `middleware()` (Spatie's `permission` alias is registered in `bootstrap/app.php`). Blade hides links and buttons with `@can`, which is cosmetic only.
 
 Giving a role to a user has **no permission of its own**: whoever may create or edit users may pick roles, but only roles whose access they hold themselves (next section). Permissions are granted to roles only; `model_has_permissions` is not written by the app.
+
+The logo upload accepts png, jpg, jpeg and webp up to 1024 KB and is stored on the `public` disk under `logos/`. SVG is refused on purpose: it can carry scripts and would be served from the app's own origin.
 
 ### Privilege rules (`App\Support\AccessGuard`)
 
@@ -56,16 +78,23 @@ Giving a role to a user has **no permission of its own**: whoever may create or 
 
 ### Seeded accounts
 
-- The owner comes from `SEED_OWNER_EMAIL` / `SEED_OWNER_PASSWORD` / `SEED_OWNER_NAME` (`config/seed.php`). No email = no owner is created; no password = a random one is printed once. No real address or password is in the code. The seeder reads `config()`, not `env()`, so cached config cannot silently drop them (run `config:cache` again after changing `.env`).
+- The owner comes from `SEED_OWNER_EMAIL` / `SEED_OWNER_PASSWORD` / `SEED_OWNER_FIRST_NAME` / `SEED_OWNER_LAST_NAME` (`config/seed.php`). No email = no owner is created; no password = a random one is printed once. No real address or password is in the code. The seeder reads `config()`, not `env()`, so cached config cannot silently drop them (run `config:cache` again after changing `.env`).
 - `test@example.com` / `password` (`Super Admin`) is created **only** when `APP_ENV` is `local` or `testing`. A server must run with `APP_ENV=production`.
 - `Super Admin` is given only to an account `UserSeeder` has just created. An address that already has an account (deleted ones included) is left untouched: registration does not prove who owns an email. `PermissionSeeder` gives no account any role.
 
 ## Input handling
 
-Validation is inline in controllers (`$request->validate()`), and Blade escapes output with `{{ }}`. Writes go through the models' query-builder methods with a field list, never `$request->all()`. Emails must already be lowercase (the Breeze `lowercase` rule rejects, it does not convert) and are unique including deleted accounts, so a deleted account's address cannot be re-registered or hijacked. Role ids and permission ids posted from forms are checked with `exists:` and by `AccessGuard`, so a forged checkbox value is rejected. Deletes are `DELETE` requests that carry the CSRF token (a `fetch` with `_method`), never links, and always sit behind a confirmation modal. Buttons built into the table feed (`action` column) are escaped (`e()`) and only the ones the server would accept are drawn. The password is hashed by `User::createUser()` and `User::updateUser()`, because the query builder bypasses the model's `hashed` cast. No file uploads exist.
+Validation is inline in controllers (`$request->validate()`), and Blade escapes output with `{{ }}`. Writes go through the models' query-builder methods with a field list, never `$request->all()`. Emails must already be lowercase (the Breeze `lowercase` rule rejects, it does not convert) and are unique including deleted accounts, so a deleted account's address cannot be re-registered or hijacked. Role ids and permission ids posted from forms are checked with `exists:` and by `AccessGuard`, so a forged checkbox value is rejected. Deletes are `DELETE` requests that carry the CSRF token (a `fetch` with `_method`), never links, and always sit behind a confirmation modal. Buttons built into the table feed (`action` column) are escaped (`e()`) and only the ones the server would accept are drawn. The password is hashed by `User::createUser()` and `User::updateUser()`, because the query builder bypasses the model's `hashed` cast.
+
+**The one file upload** is the system logo (`PUT /system-configuration`, `edit system configuration`): `image` with `mimes:png,jpg,jpeg,webp`, at most 1024 KB. SVG is refused because it can carry scripts and would run on this origin. The file gets a random name with an extension taken from its content, is stored on the `public` disk under `logos/`, and is **readable by anyone** with the URL (the sign-in page shows it). The replaced file is deleted. The system name is escaped wherever it is shown.
 
 ## Secrets and config
 
+- MergePoint: `MERGEPOINT_CLIENT_ID`, `MERGEPOINT_CLIENT_SECRET` and the `EPP_*_GOOGLE_SHEET_ID` and `FARM_PLANNING_*_GOOGLE_SHEET_ID` keys (six each), `DAILY_FARM_GOOGLE_SHEET_ID` and the two `MPLF_H*_GOOGLE_SHEET_ID` live in `.env` only (`config/mergepoint.php`) and are never sent to the browser. The access token is cached **encrypted** in the `cache` table for 23 hours.
+- Run history is visible to everyone with `view syncs`. A token failure records only the HTTP status, and a lost connection a fixed sentence, because the URL holds the sheet id. Other API errors are shown as MergePoint words them (cut at 500 characters).
+- The live log (`GET /syncs/log`) is also open to everyone with `view syncs`. It never holds the token, the secret or a sheet id (a test checks this); anything new passed to `SyncRun::addLog()` must keep it so.
+- **Scheduled syncs** need the System Configuration switch (`edit system configuration`, off by default). Setting a schedule needs `edit schedules` **and** the item's permission, and both are checked again each time it fires, so removing someone's role or account stops their schedules.
+- **Test mode** is a System Configuration switch (`edit system configuration`): whoever holds that permission can turn live runs on for everyone. Until it is saved, `MERGEPOINT_TEST_MODE` decides, and that defaults to `true`, so a machine nobody configured cannot change live farm data. The mode is read when a run starts, not when it is queued.
 - `.env` is git-ignored; only `.env.example` is committed and it holds no secrets.
 - `APP_KEY` must be generated per environment (`php artisan key:generate`).
 

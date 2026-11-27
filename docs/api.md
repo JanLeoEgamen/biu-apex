@@ -10,7 +10,7 @@ Auth column: **guest** = signed-out only, **auth** = signed in, **verified** = s
 |---|---|---|
 | `GET /` | public | welcome page |
 | `GET /register` | guest | registration form |
-| `POST /register` | guest | `name`, `email` (unique), `password` + `password_confirmation`; signs in, redirects to `/dashboard`. The new account has no role |
+| `POST /register` | guest | `first_name`, `last_name`, `email` (unique), `password` + `password_confirmation`; signs in, redirects to `/dashboard`. The new account has no role |
 | `GET /login` | guest | login form |
 | `POST /login` | guest | `email`, `password`, optional `remember`; rate limited by `LoginRequest` (5 attempts). A deleted user cannot sign in |
 | `GET /forgot-password` | guest | request reset link form |
@@ -29,12 +29,57 @@ Auth column: **guest** = signed-out only, **auth** = signed in, **verified** = s
 
 | Endpoint | Access | Behaviour |
 |---|---|---|
-| `GET /dashboard` | verified | landing page after login |
+| `GET /dashboard` | verified | landing page after login. With `view syncs`: today's run counts and the 8 newest runs. With `view schedules`: how many schedules are on |
 | `GET /profile` | auth | edit own profile |
-| `PATCH /profile` | auth | `name`, `email`; changing email clears verification |
+| `PATCH /profile` | auth | `first_name`, `last_name`, `email`; changing email clears verification |
 | `DELETE /profile` | auth | `password` required; soft deletes your own account and drops its roles. Refused (error on bag `userDeletion`) if you hold the `Super Admin` role |
 
-## The JSON contract (users and roles)
+## System configuration
+
+| Endpoint | Permission | Behaviour |
+|---|---|---|
+| `GET /system-configuration` | `view system configuration` | the system name and logo form (HTML) |
+| `PUT /system-configuration` | `edit system configuration` | a normal form post, not JSON: `name` (required, max 60), `logo` (optional png, jpg, jpeg or webp, max 1024 KB), `remove_logo` (boolean), `scheduled_syncs` (boolean; absent = off), `test_mode` (boolean; **absent = unchanged**). Redirects back with status `system-configuration-updated` |
+
+## Syncs
+
+| Endpoint | Permission | Behaviour |
+|---|---|---|
+| `GET /syncs` | `view syncs` | the page (HTML), showing a button only for the items you may run. With the AJAX header it is the **history feed**: the newest 200 runs of everyone, each `sync`, `state` (status chip HTML), `period`, `by`, `queued` (time in `MERGEPOINT_TIMEZONE`), `details` (rows or error), `action` (Log button, and Stop when the run is unfinished and you may run the item) and `unfinished` (the page reloads the feed every 5 s while one is true) |
+| `GET /syncs/farm-planning` | `view syncs` | the Farm Planning page and its history feed: the same shape as `GET /syncs`, with only `<farm>-planning` runs |
+| `GET /syncs/daily-farm` | `view syncs` | the Daily Farm page and its history feed, with only `-daily` runs (`period` empty) |
+| `GET /syncs/data-updates` | `view syncs` | the Data Updates page and its history feed, with only `dtr-sts` and `refresh-summaries` runs (`period` is the DTR date) |
+| `GET /syncs/log` | `view syncs` | `?page=` `epp` (default), `planning`, `daily` or `updates` gives that page's runs. JSON `{ text, rows, unfinished }`: the log of the newest 10 runs, oldest first, as plain text and as `rows` (`run` id, `time`, `sync`, `by`, `status`, `message`, one per line); `?run=<id>` gives that run only. The page polls it every 1.5 s while a run is unfinished, else every 10 s |
+| `POST /syncs/{id}/cancel` | `view syncs` **and** the item's permission | cancels a `queued` run; asks a `running` one to stop (`stopping`), which works only before the request has been sent to MergePoint; closes a run whose worker has been silent 11 minutes. `404` unknown run, `403` not your item, `422` already finished |
+| `POST /syncs` | `view syncs` **and** the permission of every item | `scripts[]`: item keys, `<farm>-white`, `<farm>-brown` (farms `mplf`, `clf`, `rmf`, `mrlf`, `splf`, `vlf`), `<farm>-planning`, `<job>-daily` (`rmf`, `mrlf`, `vlf`, `clf`, `splf`, `cebu`, `mplf-h1-10`, `mplf-h11-20`), `egg-purchase`, `dtr-sts` or `refresh-summaries`; `date` (`Y-m-d`, not in the future by `MERGEPOINT_TIMEZONE`) is required with `dtr-sts`. Queues one run each. All or nothing: `403` if you may not run one of them; `422` for an unknown key, or if one is already queued or running |
+
+The answer only says the run was queued; the result appears in the history.
+
+### Calls to MergePoint (outbound, `App\Support\MergePoint`)
+
+| Call | When |
+|---|---|
+| `POST {MERGEPOINT_BASE_URL}/token` (form: `client_id`, `client_secret`) | no cached token. The token is kept 23 hours; MergePoint allows only a few requests a minute |
+| `GET .../ingest/epp?googlesheet_id&sheetname&farm&year&month&mode=sync&connection` | a farm run. Year and month are the current ones |
+| `GET .../ingest/farm_planning` (same fields; `sheetname=FARM_DATASHEET`) | `<farm>-planning` |
+| `GET .../ingest/dailyFarmOperations?googlesheet_id&sheetname&mode=sync` | `<job>-daily`. No farm, period or `connection` |
+| `GET .../ingest/egg_purchase?year&month&mode=sync` | `egg-purchase`. Current year and month; no farm, sheet or `connection` |
+| `POST .../mergepoint/dtr_sts/update?date` | `dtr-sts`. The chosen day; a scheduled run sends yesterday |
+| `POST .../refresh_reporting_summaries` | `refresh-summaries` |
+
+A `401` drops the cached token and sends the call once more. A `429` waits (`Retry-After`, else 20 s) up to 4 attempts. Any other non-2xx, or `status: error` in the body, fails the run. A lost connection is not retried for a sync.
+
+## Schedules
+
+| Endpoint | Permission | Behaviour |
+|---|---|---|
+| `GET /schedules` | `view schedules` | the page (HTML), warning when the switch is off or the scheduler has not checked in. With the AJAX header it is the table feed: one row per sync item with `sync`, `state` (On / Off HTML), `days`, `time`, `by` and `action` (Edit, only for `edit schedules` on an item you may run) |
+| `GET /schedules/log` | `view schedules` | JSON `{ text, checked, alive }`: what the scheduler did (last 200 lines), when it last checked in, and whether that was within 3 minutes. The page polls it every 10 s |
+| `PUT /schedules` | `edit schedules` **and** the item's permission | `item` (same keys as `POST /syncs`), `enabled` (boolean), `days[]` (1 = Monday .. 7, at least one), `time` (`H:i`, `MERGEPOINT_TIMEZONE`). Replaces that item's schedule; you become its owner. `403` not your item, `422` invalid |
+
+The master switch is the `scheduled_syncs` field of `PUT /system-configuration`.
+
+## The JSON contract (users, roles, syncs and schedules)
 
 Every write answers one of these (`Controller::successResponse` / `errorResponse`):
 
@@ -49,9 +94,9 @@ Every write answers one of these (`Controller::successResponse` / `errorResponse
 
 | Endpoint | Permission | Behaviour |
 |---|---|---|
-| `GET /users` | `view users` | the page (HTML). With `X-Requested-With: XMLHttpRequest` it is the **table feed**: DataTables JSON `{ data: [...] }`, one row per live user with `id`, `name`, `email`, `role_names`, `roles` (chips HTML) and `action` (Edit / Delete buttons HTML, only those the server would accept) |
-| `POST /users` | `create users` | `name`, `email` (lowercase, unique including deleted users), `password` + `password_confirmation`, `roles[]` (**role ids**, at least one, each a role you may give) |
-| `GET /users/{id}/edit` | `edit users` | the record for the modal as JSON: `id`, `name`, `email`, `roles` (ids), `is_own` (true on your own account); never the password |
+| `GET /users` | `view users` | the page (HTML). With `X-Requested-With: XMLHttpRequest` it is the **table feed**: DataTables JSON `{ data: [...] }`, one row per live user with `id`, `first_name`, `last_name`, `name` (computed full name), `email`, `role_names`, `roles` (chips HTML) and `action` (Edit / Delete buttons HTML, only those the server would accept) |
+| `POST /users` | `create users` | `first_name`, `last_name`, `email` (lowercase, unique including deleted users), `password` + `password_confirmation`, `roles[]` (**role ids**, at least one, each a role you may give) |
+| `GET /users/{id}/edit` | `edit users` | the record for the modal as JSON: `id`, `first_name`, `last_name`, `email`, `roles` (ids), `is_own` (true on your own account); never the password |
 | `PUT /users/{id}` | `edit users` | same fields as create; a blank `password` keeps the current one; `roles[]` replaces the roles. `403` if the account has access you lack. A `422` on `roles` if you send a role you may not give, or change your own roles |
 | `DELETE /users/{id}` | `delete users` | soft delete. `403` if the account has access you lack. `422` if it is your own account or a `Super Admin` |
 

@@ -24,8 +24,8 @@ Copy `UserController`, `app/Models/User.php`'s static methods, `resources/views/
 5. Controller (copy `UserController`): `implements HasMiddleware`; `index` returns the view, or `DataTables::collection(Model::getAll())` when `$request->ajax()` (add an `action` column with only the buttons the server would accept, escaped with `e()`); `edit` returns the record as JSON; `store` / `update` / `destroy` validate inline and answer `successResponse()` / `errorResponse()` (404 missing, 403 beyond your access, 422 a rule). Ids are cast with `(int) $id`.
 6. If the action hands out access or touches an account, ask `AccessGuard` before writing (see `security.md`).
 7. **One view only**: `resources/views/<resource>/index.blade.php` with the table (`data-endpoint`), one `<x-modal name="<resource>-modal">` holding the form (`data-store-url`, a disabled `_method` input, a `form-errors` box) and `<x-delete-confirmation-modal>`, then `@vite('resources/js/pages/<resource>.js')`.
-8. A page module `resources/js/pages/<resource>.js` copied from `users.js` (table columns, which fields to fill, the modal's name), added to `input` in `vite.config.js`. Run `npm run build`.
-9. A `<x-side-link>` in `layouts/sidebar.blade.php`, wrapped in `@can`.
+8. A page module `resources/js/pages/<resource>.js` copied from `users.js` (table columns, which fields to fill, the modal's name; keep the early return, the listeners on the page's own elements and the `page-load` lines at the end, see `frontend.md`), added to `input` in `vite.config.js`. Run `npm run build`.
+9. A `<x-side-link>` in `layouts/sidebar.blade.php`, wrapped in `@can` (the component already marks it for AJAX page switching).
 10. List the view and the modules in `frontend.md`, every route in `api.md`, and add tests (copy `UserManagementTest` and `PrivilegeRulesTest`: JSON assertions, `feedRows()` for the table). Check the page once in a real browser.
 ## Add a column or table
 

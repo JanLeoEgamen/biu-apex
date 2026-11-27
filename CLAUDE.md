@@ -1,7 +1,7 @@
 # biu-mergepoint-sync
 
 Laravel 12 web app (Blade + Alpine + Tailwind, Breeze auth, Spatie roles/permissions, MySQL, Pest tests).
-The business domain beyond user management is not defined yet (see `docs/known-issues.md` KI-001).
+The team runs the MergePoint EPP syncs from it (`/syncs`), ported from their Apps Script.
 Architecture: @docs/architecture.md
 
 ## Working loop (mandatory)
@@ -14,7 +14,7 @@ Architecture: @docs/architecture.md
 
 | Need | Command |
 |---|---|
-| Install | `composer install` · `npm install` · copy `.env.example` to `.env` · `php artisan key:generate` |
+| Install | `composer install` · `npm install` · copy `.env.example` to `.env` · `php artisan key:generate` · `php artisan storage:link` |
 | Database | create MySQL DBs `biu-mergepoint-sync` and `biu-mergepoint-sync_test`, optionally set `SEED_OWNER_EMAIL` / `SEED_OWNER_PASSWORD` in `.env`, then `php artisan migrate --seed` (local also gets `test@example.com` / `password`, a Super Admin) |
 | Run | `composer dev` (server, queue, logs, vite) or `php artisan serve` + `npm run dev` |
 | Test | `php artisan test` |
@@ -46,7 +46,12 @@ Standing permission from the owner: add any other doc under `docs/` that would h
 - **`composer require` fails with `Permission denied` on another user's folder**: a Windows environment variable named `composer` (read as `COMPOSER`, the composer.json path) points at someone else's profile. Run `env -u composer -u COMPOSER composer ...` in Git Bash, or clear it.
 - **Dark mode ignores the toggle, or text vanishes in it**: dark styles are class based (`.dark` on `<html>`). Use `dark:` in markup or `.dark .x {}` in `app.css`, never `@media (prefers-color-scheme: dark)`, and give markup built in PHP or JS its `dark:` text colour.
 - **A button or chip styled in PHP or JS has no style**: Tailwind only keeps classes it finds in a scanned file. `tailwind.config.js` scans the views, `app/Http/Controllers` and `resources/js`; build markup elsewhere and it is purged.
+- **A page works on first load but not after switching from the sidebar (or fires twice)**: navigation is AJAX (`resources/js/ui/navigate.js`), so modules run once and inline scripts never run. Follow "AJAX page switching" in `docs/frontend.md`.
 - **A modal opens *under* the sidebar**: an entrance animation that ends with `both` leaves a `transform` and a stacking context on `main`. Use `backwards` (`tailwind.config.js`) and keep the modal at `z-[60]`.
+- **A changed `.env` value is ignored in one terminal** (for example syncs stay in test mode): VS Code's `python.terminal.useEnvFile` copies `.env` into a terminal when it opens, and a real environment variable beats the file. Keep it `false` in `.vscode/settings.json`, and open a new terminal.
+- **A form field named `item` (or `namedItem`, `length`) stays empty**: `form.elements.item` is the collection's own method. Use `form.querySelector('input[name="item"]')`.
+- **A schedule never fires**: it needs the System Configuration switch, the item switched on in `/schedules`, **and** a running scheduler (`schedule:work` or the `schedule:run` cron) besides the queue worker.
+- **A sync stays `Queued`, or runs old code**: syncs are queued jobs. A worker must be running, and `queue:work` keeps the code and `.env` it started with (`php artisan queue:restart`). Keep the job's `$timeout` below `retry_after` in `config/queue.php`; `queue:listen` needs `--timeout=0`.
 - **`Target class [permission] does not exist`**: Spatie's `permission` middleware alias is not registered by the package. It is registered in `bootstrap/app.php`; keep it there.
 - **A role or user write that skips Spatie's cache**: the query-builder writes to the pivots must end with `forgetCachedPermissions()` (`Role::syncRolePermissions`, `User::syncUserRoles`), or the old permissions stay for the whole cache lifetime.
 - **Form validation fails and a checkbox group resets**: unchecked boxes send nothing, so `old('roles')` is empty and falls back to the saved values. Use `session()->hasOldInput()` first (see `users/partials/form.blade.php`).

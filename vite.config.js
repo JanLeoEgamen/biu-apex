@@ -11,6 +11,8 @@ export default defineConfig({
                 'resources/js/app.js',
                 'resources/js/pages/users.js',
                 'resources/js/pages/roles.js',
+                'resources/js/pages/syncs.js',
+                'resources/js/pages/schedules.js',
             ],
             refresh: true,
         }),

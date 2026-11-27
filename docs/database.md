@@ -6,7 +6,7 @@ MySQL (MariaDB 10.4 locally), utf8mb4. Dev DB `biu-mergepoint-sync`; tests use `
 
 | Table | Purpose | Notes |
 |---|---|---|
-| `users` | people who can sign in | `name`, `email` (unique **including deleted rows**), `email_verified_at`, `password` (hashed), `remember_token`, `deleted_at` (soft delete: every read filters `deleted_at IS NULL`) |
+| `users` | people who can sign in | `first_name`, `last_name` (the full name is computed by `User::fullName()`, never stored), `email` (unique **including deleted rows**), `email_verified_at`, `password` (hashed), `remember_token`, `deleted_at` (soft delete: every read filters `deleted_at IS NULL`) |
 | `password_reset_tokens` | password reset links | keyed by `email` |
 | `sessions` | web sessions (`SESSION_DRIVER=database`) | `user_id` indexed |
 | `cache` | cache store (`CACHE_STORE=database`) | |
@@ -19,19 +19,22 @@ MySQL (MariaDB 10.4 locally), utf8mb4. Dev DB `biu-mergepoint-sync`; tests use `
 | `model_has_permissions` | Spatie: direct user→permission | unused by the app (permissions go through roles) |
 | `model_has_roles` | Spatie: user→role | `model_type` is `App\Models\User` |
 | `role_has_permissions` | Spatie: role→permission | |
+| `settings` | system-wide settings, one row per key | `key` (primary), `value` (nullable), timestamps; keys in use: `name`, `logo` (path on the public disk), `scheduled_syncs` (`1` / `0`, absent = off), `test_mode` (`1` / `0`, absent = follow `MERGEPOINT_TEST_MODE`). Created by `2026_11_27_110000_create_settings_table` |
+| `sync_runs` | one row per requested sync (the history) | `item` (for example `mplf-white`, `refresh-summaries`), `user_id` (who asked), `year`, `month` (period, fixed when queued), `sync_date` (the day, only for `dtr-sts`; else null), `status`: `queued`, then `running`, then `success` / `failed` / `test`, or `cancelled` (from `queued`, or from `running` through `stopping`); `rows_inserted`, `rows_deleted`, `message`, `log` (one timestamped line per step), `started_at`, `finished_at`. Rows are never deleted. Created by `2026_11_27_130000_create_sync_runs_table` |
+| `sync_schedules` | when a sync item runs by itself, at most one row per item | `item` (unique), `days` (ISO weekdays, comma separated), `time` (`H:i` in `MERGEPOINT_TIMEZONE`), `enabled`, `user_id` (who set it; scheduled runs are theirs), `last_slot` (the `Y-m-d H:i` it last fired for). Created by `2026_11_27_150000_create_sync_schedules_table` |
 
 The `migrations` table is Laravel's own bookkeeping.
 
 ## Migrations
 
-Applied migrations are never edited. Current set: `0001_01_01_000000_create_users_table`, `0001_01_01_000001_create_cache_table`, `0001_01_01_000002_create_jobs_table`, `2026_11_27_032057_create_permission_tables`, `2026_11_27_100000_add_soft_deletes_to_users_table` (adds `users.deleted_at`), `2026_11_27_100100_rename_permissions_to_action_resource` (a **data** migration: renames the first-version permissions `users.view`, `users.update`, ... to `view users`, `edit users`, ... and the role `super-admin` to `Super Admin`, in place, and drops the retired `users.assign-roles`; it changes nothing on a fresh database).
+Applied migrations are never edited. Current set: `0001_01_01_000000_create_users_table`, `0001_01_01_000001_create_cache_table`, `0001_01_01_000002_create_jobs_table`, `2026_11_27_032057_create_permission_tables`, `2026_11_27_100000_add_soft_deletes_to_users_table` (adds `users.deleted_at`), `2026_11_27_100100_rename_permissions_to_action_resource` (a **data** migration: renames the first-version permissions `users.view`, `users.update`, ... to `view users`, `edit users`, ... and the role `super-admin` to `Super Admin`, in place, and drops the retired `users.assign-roles`; it changes nothing on a fresh database), `2026_11_27_120000_split_users_name_into_first_and_last_name` (replaces `users.name` with `first_name` and `last_name`: the last word becomes the last name; a one-word name gets an empty last name; reversible), `2026_11_27_130000_create_sync_runs_table`, `2026_11_27_140000_add_log_to_sync_runs_table` (adds `sync_runs.log`), `2026_11_27_150000_create_sync_schedules_table` (also adds `sync_runs.scheduled`), `2026_11_27_160000_add_sync_date_to_sync_runs_table` (adds `sync_runs.sync_date`).
 
 ## Seeding
 
 `php artisan db:seed` runs `DatabaseSeeder`, which:
 
 1. calls `PermissionSeeder`: writes every name in `Role::PERMISSIONS` to `permissions` (`insertOrIgnore`), creates the `Super Admin` row in `roles` if missing, and **syncs `Super Admin` to hold every permission**. Idempotent, so it is safe to run on every deploy, and it is the only way a newly added permission reaches the DB and `Super Admin`. It clears Spatie's permission cache. It gives no account a role.
-2. calls `UserSeeder`: creates the owner from `SEED_OWNER_EMAIL` / `SEED_OWNER_PASSWORD` / `SEED_OWNER_NAME` (`config/seed.php`) and, only when `APP_ENV` is `local` or `testing`, `test@example.com` / `password`; both become `Super Admin`, and only if the email had no account (deleted ones included). See `security.md`.
+2. calls `UserSeeder`: creates the owner from `SEED_OWNER_EMAIL` / `SEED_OWNER_PASSWORD` / `SEED_OWNER_FIRST_NAME` / `SEED_OWNER_LAST_NAME` (`config/seed.php`) and, only when `APP_ENV` is `local` or `testing`, `test@example.com` / `password`; both become `Super Admin`, and only if the email had no account (deleted ones included). See `security.md`.
 
 To seed only the catalogue (for example in production): `php artisan db:seed --class=PermissionSeeder`.
 
