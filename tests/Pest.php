@@ -113,7 +113,8 @@ function rowOf(array $rows, int $id): ?array
 function userPayload(array $roleIds, array $overrides = []): array
 {
     return array_merge([
-        'name' => 'New Person',
+        'first_name' => 'New',
+        'last_name' => 'Person',
         'email' => 'new@example.com',
         'password' => 'password-123',
         'password_confirmation' => 'password-123',

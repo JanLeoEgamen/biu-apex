@@ -28,7 +28,7 @@ test('the users page is one view that points at its feed', function () {
 
 test('view users feeds the table with names and role chips but does not allow writing', function () {
     $viewer = userWith('view users');
-    $listed = User::factory()->create(['name' => 'Visible Person']);
+    $listed = User::factory()->create(['first_name' => 'Visible', 'last_name' => 'Person']);
     User::syncUserRoles($listed->id, [roleWith('editor')]);
 
     $row = rowOf(feedRows($viewer, '/users'), $listed->id);
@@ -77,10 +77,10 @@ test('update keeps the password when left blank, changes it when given, and repl
     $target = User::factory()->create();
     User::syncUserRoles($target->id, [$a]);
     $oldHash = $target->password;
-    $body = userPayload([$b], ['name' => 'Renamed', 'email' => $target->email, 'password' => '', 'password_confirmation' => '']);
+    $body = userPayload([$b], ['first_name' => 'Renamed', 'last_name' => 'Person', 'email' => $target->email, 'password' => '', 'password_confirmation' => '']);
 
     $this->actingAs($admin)->putJson("/users/{$target->id}", $body)->assertOk()->assertJson(['status' => 'success']);
-    expect($target->fresh()->name)->toBe('Renamed')
+    expect($target->fresh()->name)->toBe('Renamed Person')
         ->and($target->fresh()->password)->toBe($oldHash)
         ->and(User::roleIdsOfUser($target->id))->toBe([$b]);
 
@@ -93,12 +93,12 @@ test('update keeps the password when left blank, changes it when given, and repl
 
 test('the edit modal loads a record with its role ids, and a missing or non-numeric id is not found', function () {
     $admin = userWith('edit users');
-    $target = User::factory()->create(['name' => 'Edit Me']);
+    $target = User::factory()->create(['first_name' => 'Edit', 'last_name' => 'Me']);
     $role = roleWith('editor');
     User::syncUserRoles($target->id, [$role]);
 
     $this->actingAs($admin)->getJson("/users/{$target->id}/edit")->assertOk()
-        ->assertJson(['id' => $target->id, 'name' => 'Edit Me', 'email' => $target->email, 'roles' => [$role], 'is_own' => false])
+        ->assertJson(['id' => $target->id, 'first_name' => 'Edit', 'last_name' => 'Me', 'email' => $target->email, 'roles' => [$role], 'is_own' => false])
         ->assertJsonMissing(['password']);
     $this->actingAs($admin)->getJson("/users/{$admin->id}/edit")->assertJson(['is_own' => true]);
     $this->actingAs($admin)->getJson('/users/999999/edit')->assertNotFound()->assertJson(['status' => 'failed']);
@@ -108,7 +108,7 @@ test('the edit modal loads a record with its role ids, and a missing or non-nume
 
 test('deleting a user is a soft delete: the row stays, the roles go, sign in stops, the feed forgets them', function () {
     $admin = userWith('delete users', 'view users');
-    $target = User::factory()->create(['name' => 'Gone Person']);
+    $target = User::factory()->create(['first_name' => 'Gone', 'last_name' => 'Person']);
     User::syncUserRoles($target->id, [roleWith('editor')]);
 
     $this->actingAs($admin)->deleteJson("/users/{$target->id}")->assertOk()->assertExactJson(['status' => 'success', 'message' => 'User deleted successfully.']);
@@ -170,7 +170,7 @@ test('the sidebar only shows links the user may use', function () {
 
 test('the feed carries Edit and Delete only where they would work', function () {
     $manager = userWith('view users', 'edit users', 'delete users');
-    $plain = User::factory()->create(['name' => 'Plain Person']);
+    $plain = User::factory()->create(['first_name' => 'Plain', 'last_name' => 'Person']);
     $boss = superAdmin();
 
     $rows = feedRows($manager, '/users');

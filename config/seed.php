@@ -13,7 +13,8 @@ return [
     'owner' => [
         'email' => env('SEED_OWNER_EMAIL'),
         'password' => env('SEED_OWNER_PASSWORD'),
-        'name' => env('SEED_OWNER_NAME', 'Owner'),
+        'first_name' => env('SEED_OWNER_FIRST_NAME', 'System'),
+        'last_name' => env('SEED_OWNER_LAST_NAME', 'Owner'),
     ],
 
 ];

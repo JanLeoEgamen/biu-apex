@@ -29,7 +29,7 @@ class UserSeeder extends Seeder
         }
 
         if (app()->environment(['local', 'testing'])) {
-            $this->createSuperAdmin(self::DEVELOPMENT_EMAIL, 'Test User', 'password');
+            $this->createSuperAdmin(self::DEVELOPMENT_EMAIL, 'Test', 'User', 'password');
         }
 
         $this->createOwner();
@@ -52,7 +52,7 @@ class UserSeeder extends Seeder
             $password = Str::password(20);
         }
 
-        $created = $this->createSuperAdmin($email, config('seed.owner.name'), $password);
+        $created = $this->createSuperAdmin($email, config('seed.owner.first_name'), config('seed.owner.last_name'), $password);
 
         if (! $created) {
             $this->command?->warn("An account for {$email} already exists: left as it is (no new password, no role).");
@@ -63,14 +63,14 @@ class UserSeeder extends Seeder
 
     // Create the account and make it Super Admin. False, and nothing changed, when the address is
     // taken (a deleted account too: users.email is unique including those).
-    private function createSuperAdmin(string $email, string $name, string $password): bool
+    private function createSuperAdmin(string $email, string $firstName, string $lastName, string $password): bool
     {
         if (User::withTrashed()->where('email', $email)->exists()) {
             return false;
         }
 
         // The model casts the password to "hashed".
-        $user = User::create(['name' => $name, 'email' => $email, 'password' => $password]);
+        $user = User::create(['first_name' => $firstName, 'last_name' => $lastName, 'email' => $email, 'password' => $password]);
 
         $user->assignRole(Role::SUPER_ADMIN);
 

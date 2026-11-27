@@ -4,6 +4,7 @@ namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Database\Factories\UserFactory;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -32,7 +33,8 @@ class User extends Authenticatable
      * @var list<string>
      */
     protected $fillable = [
-        'name',
+        'first_name',
+        'last_name',
         'email',
         'password',
     ];
@@ -60,6 +62,18 @@ class User extends Authenticatable
         ];
     }
 
+    // The full name is derived, never stored.
+    public static function fullName(string $firstName, string $lastName): string
+    {
+        return trim($firstName.' '.$lastName);
+    }
+
+    // $user->name, for display (top bar, mail).
+    protected function name(): Attribute
+    {
+        return Attribute::get(fn () => self::fullName((string) $this->first_name, (string) $this->last_name));
+    }
+
     /* -------- Reads -------- */
 
     // Every live user with their role names, for the table feed (the browser pages, sorts and searches it).
@@ -69,10 +83,12 @@ class User extends Authenticatable
 
         return DB::table(self::TABLE)
             ->whereNull('deleted_at')
-            ->orderBy('name')
+            ->orderBy('first_name')
+            ->orderBy('last_name')
             ->orderBy('id')
-            ->get(['id', 'name', 'email'])
+            ->get(['id', 'first_name', 'last_name', 'email'])
             ->map(function (object $user) use ($roles) {
+                $user->name = self::fullName($user->first_name, $user->last_name);
                 $user->role_names = $roles[$user->id] ?? [];
 
                 return $user;
@@ -86,7 +102,7 @@ class User extends Authenticatable
         $user = DB::table(self::TABLE)
             ->where('id', $userId)
             ->whereNull('deleted_at')
-            ->first(['id', 'name', 'email']);
+            ->first(['id', 'first_name', 'last_name', 'email']);
 
         if (! $user) {
             return null;
@@ -169,7 +185,8 @@ class User extends Authenticatable
         $now = now();
 
         $userId = (int) DB::table(self::TABLE)->insertGetId([
-            'name' => $attributes['name'],
+            'first_name' => $attributes['first_name'],
+            'last_name' => $attributes['last_name'],
             'email' => $attributes['email'],
             'password' => Hash::make($attributes['password']),
             'created_at' => $now,
@@ -185,7 +202,8 @@ class User extends Authenticatable
     public static function updateUser(int $userId, array $attributes, array $roleIds): int
     {
         $values = [
-            'name' => $attributes['name'],
+            'first_name' => $attributes['first_name'],
+            'last_name' => $attributes['last_name'],
             'email' => $attributes['email'],
             'updated_at' => now(),
         ];

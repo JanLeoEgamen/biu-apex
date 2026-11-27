@@ -84,17 +84,17 @@ test('you can edit an account whose access you cover', function () {
     $manager = userManager();
     $peer = userInRole('viewer', 'view users');
 
-    $this->actingAs($manager)->putJson("/users/{$peer->id}", userPayload([roleId('viewer')], ['email' => $peer->email, 'name' => 'Peer Renamed']))->assertOk();
+    $this->actingAs($manager)->putJson("/users/{$peer->id}", userPayload([roleId('viewer')], ['email' => $peer->email, 'first_name' => 'Peer', 'last_name' => 'Renamed']))->assertOk();
     expect($peer->fresh()->name)->toBe('Peer Renamed');
 });
 
 test('only a Super Admin edits a Super Admin account', function () {
     $victim = superAdmin();
-    $body = userPayload([roleId(Role::SUPER_ADMIN)], ['email' => $victim->email, 'name' => 'Edited']);
+    $body = userPayload([roleId(Role::SUPER_ADMIN)], ['email' => $victim->email, 'first_name' => 'Edited', 'last_name' => 'Person']);
 
     $this->actingAs(userWith(...Role::PERMISSIONS))->putJson("/users/{$victim->id}", $body)->assertForbidden();
     $this->actingAs(superAdmin())->putJson("/users/{$victim->id}", $body)->assertOk();
-    expect($victim->fresh()->name)->toBe('Edited');
+    expect($victim->fresh()->name)->toBe('Edited Person');
 });
 
 /* -------- your own account -------- */
@@ -108,7 +108,7 @@ test('your own roles never change, but your other details can', function () {
     $this->actingAs($manager)->putJson("/users/{$manager->id}", userPayload([$other], ['email' => $manager->email]))->assertJsonValidationErrors('roles');
     expect(User::roleIdsOfUser($manager->id))->toBe([$own]);
 
-    $this->actingAs($manager)->putJson("/users/{$manager->id}", userPayload([$own], ['email' => $manager->email, 'name' => 'Me Again']))->assertOk();
+    $this->actingAs($manager)->putJson("/users/{$manager->id}", userPayload([$own], ['email' => $manager->email, 'first_name' => 'Me', 'last_name' => 'Again']))->assertOk();
     expect($manager->fresh()->name)->toBe('Me Again');
 });
 

@@ -43,9 +43,15 @@
                 class="text-xl font-bold text-slate-800 dark:text-white">{{ __('New user') }}</h3>
 
             <div class="mt-5 space-y-4">
-                <div>
-                    <x-input-label for="user-name" :value="__('Name')" />
-                    <x-text-input id="user-name" name="name" type="text" class="mt-1 block w-full" autocomplete="off" required />
+                <div class="grid gap-4 sm:grid-cols-2">
+                    <div>
+                        <x-input-label for="user-first-name" :value="__('First name')" />
+                        <x-text-input id="user-first-name" name="first_name" type="text" class="mt-1 block w-full" autocomplete="off" required />
+                    </div>
+                    <div>
+                        <x-input-label for="user-last-name" :value="__('Last name')" />
+                        <x-text-input id="user-last-name" name="last_name" type="text" class="mt-1 block w-full" autocomplete="off" required />
+                    </div>
                 </div>
 
                 <div>
@@ -84,11 +90,13 @@
 
             <div id="user-form-errors" class="form-errors mt-4 hidden"></div>
 
-            <div class="mt-6 flex justify-end gap-3">
+            <div data-form-actions class="mt-6 flex justify-end gap-3">
                 <button type="button" class="btn-ghost" x-on:click="show = false">{{ __('Cancel') }}</button>
                 <button type="submit" id="user-save" class="btn-primary" data-loading-label="{{ __('Saving...') }}"
                         data-create-label="{{ __('Create user') }}" data-edit-label="{{ __('Save changes') }}">{{ __('Create user') }}</button>
             </div>
+
+            <x-confirm-bar />
         </form>
     </x-modal>
 
