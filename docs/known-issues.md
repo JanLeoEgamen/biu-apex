@@ -1,0 +1,28 @@
+# Known issues and roadmap
+
+Open gaps, each with an ID. Updated when: a gap is found or fixed. Move fixed items to the bottom with the date.
+
+## Open
+
+| ID | Gap | Why it matters / next step |
+|---|---|---|
+| KI-001 | The business domain (what "mergepoint sync" does) is not defined or built. The app is Breeze auth plus user, role and permission management. | Nothing else can be documented until the domain is known. Ask the owner. |
+| KI-002 | Email verification is not enforced. `App\Models\User` does not implement `MustVerifyEmail`, so the `verified` middleware on `GET /dashboard` lets everyone through. | Anyone can register with an email they do not own. Implement `MustVerifyEmail` and configure mail when verification matters. |
+| KI-003 | Self-registration (`GET /register`, `POST /register`) is open to the public. | Fine for a skeleton. Close it or approve new users before real data exists. New accounts get no role, so they can sign in but see only the dashboard and profile (Cucina gives sign-ups a `Customer` role; this project has no customer concept yet). |
+| KI-004 | Local MySQL (MariaDB 10.4) is shared with other projects and `.env` uses `root` with an empty password. | Acceptable for a laptop only. Use a dedicated DB user with a password anywhere else. |
+| KI-005 | No CI. The harness and tests only run locally. | Add a pipeline that runs `php scripts/harness.php`. |
+| KI-011 | No automated backups, and no deploy has happened, so `runbook.md` is a derived checklist, not a tested one. | Correct the runbook after the first real deploy; schedule `mysqldump` or the host's backups. |
+| KI-007 | No audit log of who changed which role, permission or user. | Role and permission changes are security-relevant; add an activity log before real data. |
+| KI-008 | Users cannot be searched or filtered, and `GET /users` only paginates. | Add a `?search=` filter when the user count makes scrolling painful. |
+| KI-010 | The login page and layouts are themed, but `welcome.blade.php` still uses Breeze's original styling, and the `layer-tile` class is defined but unused. | Restyle the welcome page or remove it when the real landing page exists. |
+| KI-012 | No read caching. Cucina's `TableCache` / `AuthCache` / cached user provider are not ported: each request asks the database for the signed-in user's roles and permissions (Spatie caches the permission map in the `database` cache driver), and `AccessGuard` reads three small lookups once per request. | Cucina built that layer for a **remote** database (each query a network round trip). Not needed against a local MySQL; port it if the database moves off the machine and pages feel slow (`decisions.md` D-010). |
+| KI-013 | Compared with Cucina, the AJAX pages have no right-hand drawer (centered modals are used), no read-only "View" modal, no "are you sure" step before saving, and no soft navigation (each sidebar click is a normal page load). | Deliberate to keep the pages lean. Add them per page if the owner wants the exact Cucina feel (`decisions.md` D-010, D-011). |
+| KI-015 | No browser tests in the repo. The AJAX pages were checked once in a real Chrome (21 checks, 2026-11-27) with a throwaway Playwright script. | Add a `tests/Browser` suite (Cucina has one: `npm run test:browser`) and run it before releases. |
+| KI-014 | Nothing warns when `PermissionSeeder` was not run after a deploy that added a permission: `Super Admin` then gets `403` on the new page. | The deploy checklist in `runbook.md` has the step. Add a check (for example in a health route or `AppServiceProvider`) comparing `Role::PERMISSIONS` with the `permissions` table if it is ever missed. |
+
+## Fixed
+
+| ID | Fixed | Note |
+|---|---|---|
+| KI-006 | 2026-11-27 | The first Super Admin no longer needs tinker: `UserSeeder` creates the owner from `SEED_OWNER_EMAIL` / `SEED_OWNER_PASSWORD` (`config/seed.php`), and promoting an existing account is `php artisan permission:assign-role "Super Admin" <user id>` (`runbook.md`). |
+| KI-009 | 2026-11-27 | `AccessGuard` now stops anyone giving a role or permission they do not hold themselves, so `edit roles` can no longer be used to promote yourself (`security.md`, "Privilege rules"). |

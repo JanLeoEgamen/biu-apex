@@ -1,0 +1,91 @@
+# Frontend
+
+Server-rendered Blade shell with Alpine.js for small interactions (sidebar, modals) and Tailwind for styling. The Users and Roles pages are **AJAX**: one Blade view each, a JSON table feed, modals for create / edit / delete, and a JS module per page. No SPA. Updated when: any view, component, nav link, JS module or build config changes.
+
+## Build
+
+- `npm run dev` (Vite dev server) or `npm run build` (writes `public/build`, git-ignored). After editing a view, a class or a JS module without `npm run dev` running, rebuild.
+- `vite.config.js` lists the entry points: `resources/css/app.css`, `resources/js/app.js`, and one module per AJAX page (`resources/js/pages/users.js`, `roles.js`). A new page module must be added there, and loaded by its view with `@vite('resources/js/pages/<name>.js')`, so the table library is only downloaded on pages that show a table.
+- `tailwind.config.js` scans `resources/views/**/*.blade.php`, **`app/Http/Controllers/**/*.php` and `resources/js/**/*.js`**. The last two matter: the table's Edit/Delete buttons and role chips are built in the controllers, and the toast in JS. A class used only there is purged from the build if those paths are not scanned.
+- Libraries: `datatables.net` + `datatables.net-dt` (browser table), Alpine 3, Tailwind 3. The server side of the table is `yajra/laravel-datatables-oracle` (Composer).
+
+## JS modules
+
+| File | Purpose |
+|---|---|
+| `resources/js/app.js` | starts Alpine on `window.Alpine` |
+| `resources/js/bootstrap.js` | configures axios (CSRF header) |
+| `resources/js/ui/ajax.js` | shared by the AJAX pages: `send(form)` (POST with `_method`), `load(url)`, `messages()` (reads a 422 `errors` or a `{message}`), `showErrors()`, `busy()` (disables a button and shows its loading label), `coolingDown()` (ignores a click for 600 ms), `emit()` (opens or closes an Alpine modal by name) |
+| `resources/js/ui/toast.js` | `showToast(message, 'success' \| 'error')`: a card in `#toast-stack` that slides in, counts down (pausing under the pointer), never stacks the same message twice and shows at most three |
+| `resources/js/ui/table.js` | `makeTable(element, options)`: the one DataTable setup (AJAX endpoint from `data-endpoint`, search, paging, the staggered row animation) the **filter bar** (`filters` argument: `{ id, label, options, test(row, value) }`, applied in the browser through DataTables' fixed searches, so filters combine with each other and with the search box) above the table, and the **"Show 10 · 25 · 50 · 100" pill group** below it next to the entry count and paging. It replaces DataTables' native page-length `<select>` |
+| `resources/js/pages/users.js` | the Users page: table, a **Role** filter (one pill per role, from `data-filter-roles`), one Add/Edit modal, delete confirmation, save over `fetch`, reload the table in place |
+| `resources/js/pages/roles.js` | the same for Roles, with **Type** (Protected / Custom) and **Usage** (In use / Unused) filters, plus the permission picker |
+
+A page module follows Cucina's `pages/users.js`: delegated clicks on `[data-row-action]` buttons (the rows are injected by DataTables), a `busy()` button while a request runs, the modal stays open with the server's errors on a failure, and on success it closes, toasts the server's `message` and reloads the table.
+
+## Layout: the collapsible sidebar
+
+`resources/views/layouts/app.blade.php` wraps every signed-in page: a fixed sidebar (`layouts/sidebar.blade.php`) and the page area. Alpine state on the wrapper: `collapsed` (desktop: icons only, width animates 256px to 76px over 300ms, remembered in `localStorage` key `sidebar-collapsed`) and `mobile` (below `lg` the sidebar is a slide-in drawer opened from the top bar, with a blurred backdrop, closed by the backdrop or Escape). Each link is `<x-side-link>` and shows only to people who may open it (`@can('view users')`). The **top bar** (sticky, every screen size) carries, on the right, the **dark-mode button** and the **account menu**: an avatar and name that open an animated dropdown with Profile and Log out (Escape or a click outside closes it). On phones the left of the top bar holds the menu button and the brand. A new page = one more `<x-side-link>` in `sidebar.blade.php`, wrapped in `@can`.
+
+`resources/views/layouts/guest.blade.php` is the signed-out shell (login, register).
+
+## Page modules (views)
+
+The Users and Roles features are **one view each, nothing else**: the table, the Add/Edit modal and the delete confirmation all live in `index.blade.php`. There are no create, edit or form partial views.
+
+| File | Page |
+|---|---|
+| `resources/views/welcome.blade.php` | public landing page at `GET /` |
+| `resources/views/dashboard.blade.php` | `GET /dashboard` |
+| `resources/views/auth/login.blade.php` | login |
+| `resources/views/auth/register.blade.php` | registration |
+| `resources/views/auth/forgot-password.blade.php` | request reset link |
+| `resources/views/auth/reset-password.blade.php` | choose new password |
+| `resources/views/auth/verify-email.blade.php` | verification notice |
+| `resources/views/auth/confirm-password.blade.php` | confirm password |
+| `resources/views/profile/edit.blade.php` | profile page, composed of the three partials below |
+| `resources/views/profile/partials/update-profile-information-form.blade.php` | name and email form |
+| `resources/views/profile/partials/update-password-form.blade.php` | change password form |
+| `resources/views/profile/partials/delete-user-form.blade.php` | delete account form with confirmation modal |
+| `resources/views/users/index.blade.php` | `GET /users`: the table (name, email, role chips, Edit and Delete only on accounts you cover), the user modal (name, email, password, role boxes limited to roles you may give; your own roles show locked) and the delete confirmation |
+| `resources/views/roles/index.blade.php` | `GET /roles`: the table (a protected role is tagged and has no buttons), the role modal with the grouped permission picker from `Role::permissionGroups()` (section, a row per resource, a box per action, boxes you may not give disabled) and the delete confirmation |
+
+## Shared components (`resources/views/components/`)
+
+- `modal` (Breeze's, restyled): Alpine, opened and closed by the window events `open-modal` / `close-modal` with the modal's `name`. It sits above the sidebar (`z-[60]`).
+- `delete-confirmation-modal`: the shared "are you sure" for the AJAX pages, with fixed ids (`delete-modal-form`, `-button`, `-errors`, `-subject`) that the page modules fill in.
+- `side-link`, `brand-mark` (gradient logo tile with the app name's first letter), `theme-toggle` (the light/dark button: a sun and a moon that swap with a rotate-and-scale animation; pass placement classes).
+- Buttons: `primary-button`, `secondary-button`, `danger-button` (they apply `btn-primary`, `btn-ghost`, `btn-danger`), plus `text-input`, `input-label`, `input-error`, `auth-session-status`, `dropdown`, `dropdown-link`, `nav-link`, `responsive-nav-link`, `application-logo` (Breeze's; the last four are no longer used by a layout). Reuse them; do not hand-write input or button markup.
+
+## Theme: Dimensional Layering, softened
+
+Source: uistyleguide.com/style/dimensional-layering. Depth comes from stacked surfaces, not blur. Defined once in `resources/css/app.css` under `@layer components`:
+
+| Class | Use |
+|---|---|
+| `app-canvas` | the page background: a faint lavender-to-sky-to-mint wash (`#f8f7ff` → `#f0f4ff` → `#eefaf9`), fixed |
+| `layer-card` | the main white surface: `rounded-3xl`, **two** pale-indigo layers (`#e0e7ff`, `#eef2ff`) stepping out behind the top-left edge, and a soft indigo drop shadow. Wrap every page's content in one |
+| `layer-tile` | a bordered inner tile with a hard offset edge, lifts 2px on hover (not used yet) |
+| `layer-tag` | small violet pill, used for role names |
+| `btn-primary` / `btn-ghost` / `btn-danger` | indigo-to-violet gradient, plain outline, rose gradient; they lift on hover and press in on click |
+| `row-btn`, `row-btn-edit`, `row-btn-delete` | the small pill buttons the controllers put in table rows |
+| `side-link`, `is-active` | sidebar link and its current-page state (a gradient tint and a gradient bar) |
+| `form-errors` | the soft rose box for a modal's errors |
+| `pill-group`, `filter-bar` | a row of pills where one is active (the "Show" control and every table filter); the filter bar wraps them above the table |
+
+Colour: indigo-500 to violet-500 for the one call to action and the logo, slate for text, emerald for success toasts, rose for errors and delete. **Font:** Poppins (400 to 700), loaded from `fonts.bunny.net` in both layouts' `<head>` and set as Tailwind's `sans` family, so offline it falls back to the system sans.
+
+**Dark mode is class based:** `tailwind.config.js` has `darkMode: 'class'`, so `dark:` classes and every `.dark …` rule in `app.css` follow the `.dark` class on `<html>`, set by the toggle and remembered in `localStorage` under `theme` (with no saved choice, the operating system's setting is used). A small script in each layout's `<head>` applies it before the first paint so a dark page never flashes light.
+
+**Motion** (all of it short and eased with `cubic-bezier(.22,1,.36,1)`, in `tailwind.config.js` and `app.css`): the page content fades up on load (`animate-fade-up`), the sign-in card pops in, table rows fade up one after another each time the table draws, modals scale and fade, the sidebar width and its labels animate, buttons lift on hover and shrink slightly on press, toasts slide in from the right with a countdown bar. `@media (prefers-reduced-motion: reduce)` switches all of it off.
+
+Traps:
+- Write dark styles as `.dark .thing { … }` (or `dark:` in markup), never as `@media (prefers-color-scheme: dark)`: a media query follows the operating system and ignores the toggle. Markup built in a controller or in JS needs its own `dark:` text colour too, or it is unreadable in dark mode (the users table's name cell was invisible until it got `dark:text-slate-100`).
+- A native `<select>` opens a browser-drawn list that no CSS can theme, so the table's rows-per-page control is a pill group (`.page-size`, built in `ui/table.js`). Do not bring the `<select>` back.
+- DataTables' own stylesheet is bundled with the page module and loads **after** `app.css`, so a theme rule of equal specificity loses. Every DataTables rule in `app.css` starts from `.dt-container` (and the current page's `!text-white`, the numeric-column alignment and the last-row border need the extra weight) for that reason.
+- Tailwind only emits a `@layer components` class if it finds it in a scanned file (see Build). Use it in a Blade view, a controller or a JS module, then `npm run build`.
+- An entrance animation that ends with `both` leaves a `transform` on the element, which creates a stacking context and traps a modal *under* the sidebar. The animations here use `backwards` for that reason.
+
+## UI conventions
+
+Tables live directly inside a `layer-card` with padding; DataTables is restyled in `app.css`. Destructive actions always go through the delete confirmation modal. A refusal from the server is shown inside the open modal (`form-errors`); a success is a toast. Forms are not submitted by the browser: the page module sends them with `fetch`, so a form has `novalidate` and the server is the only judge of what is valid.
