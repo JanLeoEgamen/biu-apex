@@ -530,3 +530,31 @@
 .dark .row-btn-delete {
     @apply border-rose-900 text-rose-300 hover:bg-rose-900/30 hover:text-rose-100;
 }
+
+/*
+ * Sync history sits in a narrow column: tighter cells, status, period and time kept on one line, and a
+ * search box that fills what is left of the filter row (the whole row once it wraps).
+ */
+#syncs-page .dt-container:not(.is-cards) table.dataTable th,
+#syncs-page .dt-container:not(.is-cards) table.dataTable td {
+    @apply px-3 py-3 text-[13px] leading-snug;
+}
+
+#syncs-page .dt-container:not(.is-cards) table.dataTable thead th {
+    @apply text-[11px];
+}
+
+#syncs-page .dt-container:not(.is-cards) table.dataTable tbody td:nth-child(2),
+#syncs-page .dt-container:not(.is-cards) table.dataTable tbody td:nth-child(3),
+#syncs-page .dt-container:not(.is-cards) table.dataTable tbody td:nth-child(5) {
+    white-space: nowrap;
+}
+
+#syncs-page .dt-container .dt-layout-cell:has(> .dt-search) {
+    flex: 1 1 14rem;
+}
+
+#syncs-page .dt-container .dt-search input.dt-input {
+    width: 100%;
+    margin-left: 0;
+}

@@ -37,12 +37,14 @@ Smoke test after deploying: sign in, open `GET /users` and `GET /roles`, and con
 ## Syncs
 
 - **A run stays `Queued`**: no worker is running (`composer dev` starts one, or `php artisan queue:work`).
-- **A run stays `Running` or `Stopping`** after the worker was killed: after 11 silent minutes, **Stop** closes it (it stops blocking its item by itself after 2 hours). Check the data in MergePoint before running it again.
+- **A run stays `Running` or `Stopping`** after the worker was killed: after 11 silent minutes it is closed as `cancelled` the next time a sync page or the dashboard is opened, or the item is run again. Check the data in MergePoint before running it again.
 - **Stop did not stop it**: the request had already been sent. MergePoint finishes it regardless.
 - **First live use**: fill `.env`, `php artisan config:clear`, restart the worker, switch **Test mode** off in System Configuration (no restart needed for that), then run one farm and colour and compare with an Apps Script run.
 - While the weekly Tuesday schedule is still in Apps Script, the app cannot see those runs: do not run by hand while they are going (about 12:00 to 13:00).
 
 ## Scheduled syncs
+
+**For now Apps Script does the scheduling** (`decisions.md` D-022): keep **Allow scheduled syncs** off. The scheduler cron and the steps below are for when scheduling moves into the app.
 
 - Three things must be running: the web server, a queue worker and the scheduler (`php artisan schedule:work` locally; `composer dev` starts all three).
 - On cPanel add two cron jobs, using the same PHP 8.4 path for both:
@@ -55,8 +57,33 @@ Smoke test after deploying: sign in, open `GET /users` and `GET /roles`, and con
 - Nothing runs until **System Configuration → Allow scheduled syncs** is on and the item is switched on under `/schedules`.
 - Delete the matching Apps Script trigger (`prepareEPP`; for farm planning the weekly `prepareFarmPlanning` and any pending `runFarmPlanning<FARM>`) first, or the sync runs twice.
 - The farm planning script ran every Tuesday around 12:00, one farm every 3 minutes: on `/schedules` that is Tue 12:03 (MPLF), 12:06 (CLF), 12:09 (RMF), 12:12 (MRLF), 12:15 (SPLF), 12:18 (VLF).
+- To enter either set at once, use **Schedule several** on `/schedules`: tick the farms and give the first time (12:03, or 09:03 for daily farm).
 - Daily farm: also delete the weekly `prepareWeeklyTrigger` and any pending `runDailyFarm...` triggers. The script says 09:00, one job every 3 minutes: 09:03 (RMF), 09:06 (MRLF), 09:09 (VLF), 09:12 (CLF), 09:15 (SPLF), 09:18 (CEBU), 09:21 (MPLF H1-10), 09:24 (MPLF H11-20). The weekday is not in the script; read it from the Apps Script trigger.
 - A run more than 10 minutes late (server down) is skipped, not caught up.
+
+### Moving a schedule off Apps Script
+
+Do it one set at a time (EPP, farm planning, daily farm, ...), away from that set's run time, and only once the app runs on a server that is always on.
+
+1. Turn **Allow scheduled syncs** on (`/schedules` does not exist while it is off) and save the set with the same day and time, each schedule left **off**.
+2. In the Apps Script editor run `listTriggers` below. It only shows the signed-in Google account's triggers, so every person who created one must do steps 2 and 3. The editor's **Triggers** page also shows who owns each.
+3. Put the handler names of the set you moved (and no others) in `moved`, then run `deleteMovedTriggers`. Run `listTriggers` again to confirm.
+4. Turn those schedules on, and after the first run check the **Scheduler log** and history.
+
+```js
+function listTriggers() {
+  ScriptApp.getProjectTriggers().forEach(t => console.log(t.getHandlerFunction()));
+}
+
+function deleteMovedTriggers() {
+  const moved = /^(prepareEPP)/; // farm planning: prepareFarmPlanning|runFarmPlanning  daily: prepareWeeklyTrigger|runDailyFarm
+  ScriptApp.getProjectTriggers()
+    .filter(t => moved.test(t.getHandlerFunction()))
+    .forEach(t => { ScriptApp.deleteTrigger(t); console.log('Deleted ' + t.getHandlerFunction()); });
+}
+```
+
+Afterwards nobody should run the old `prepare...` functions by hand: they may create the triggers again, and the app cannot see Apps Script runs.
 - **Nothing ran?** Read the **Scheduler log** on `/schedules`: it says when the scheduler last checked in, and why a due schedule did not fire (it is off, or the master switch is).
 
 ## First super-admin in production

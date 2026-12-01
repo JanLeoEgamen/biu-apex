@@ -7,10 +7,13 @@ use App\Models\SyncSchedule;
 use App\Models\User;
 use App\Support\MergePoint;
 use App\Support\ScheduledSyncs;
+use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Yajra\DataTables\Facades\DataTables;
 
@@ -22,6 +25,12 @@ class ScheduleController extends Controller implements HasMiddleware
     public static function middleware(): array
     {
         return [
+            // Switched off in System Configuration, the feature is not there at all.
+            function (Request $request, Closure $next) {
+                abort_unless(ScheduledSyncs::allowed(), 404);
+
+                return $next($request);
+            },
             new Middleware('permission:view schedules', only: ['index', 'log']),
             new Middleware('permission:edit schedules', only: ['update']),
         ];
@@ -36,9 +45,10 @@ class ScheduleController extends Controller implements HasMiddleware
 
         return view('schedules.index', [
             'days' => self::DAYS,
-            'allowed' => ScheduledSyncs::allowed(),
             'schedulerAlive' => ScheduledSyncs::alive(),
             'testMode' => MergePoint::testMode(),
+            // What the modal's "several at once" list offers.
+            'schedulable' => array_filter(SyncRun::items(), fn (array $item) => $request->user()->can($item['permission'])),
         ]);
     }
 
@@ -52,12 +62,14 @@ class ScheduleController extends Controller implements HasMiddleware
         ]);
     }
 
+    // One set of days and a time for one item or many, all or nothing.
     public function update(Request $request): JsonResponse
     {
         $items = SyncRun::items();
 
         $validated = $request->validate([
-            'item' => ['required', 'string', Rule::in(array_keys($items))],
+            'items' => ['required', 'array'],
+            'items.*' => ['string', 'distinct', Rule::in(array_keys($items))],
             'enabled' => ['boolean'],
             'days' => ['required', 'array'],
             'days.*' => ['integer', 'distinct', Rule::in(array_keys(self::DAYS))],
@@ -65,22 +77,43 @@ class ScheduleController extends Controller implements HasMiddleware
         ]);
 
         // Scheduling a sync is running it, so nobody schedules what they may not run.
-        if (! $request->user()->can($items[$validated['item']]['permission'])) {
-            return $this->errorResponse('You do not have permission to run this sync, so you cannot schedule it.', 403);
+        foreach ($validated['items'] as $key) {
+            if (! $request->user()->can($items[$key]['permission'])) {
+                return $this->errorResponse('You do not have permission to run '.$items[$key]['label'].', so you cannot schedule it.', 403);
+            }
         }
 
-        SyncSchedule::saveFor(
-            $validated['item'],
-            $request->boolean('enabled'),
-            array_map('intval', $validated['days']),
-            $validated['time'],
-            $request->user()->id,
-        );
+        // Catalogue order, so the staggered times do not depend on the order they were sent in.
+        $keys = array_values(array_intersect(array_keys($items), $validated['items']));
+        $gap = SyncRun::gapMinutes($keys);
+        $first = Carbon::createFromFormat('H:i', $validated['time']);
+        $last = $first->copy()->addMinutes((count($keys) - 1) * $gap);
+
+        // Past midnight would mean the next weekday, not the chosen one.
+        if (! $last->isSameDay($first)) {
+            return $this->errorResponse("These start $gap minutes apart and would run past midnight. Choose an earlier time.");
+        }
+
+        DB::transaction(function () use ($request, $validated, $keys, $gap, $first) {
+            foreach ($keys as $position => $key) {
+                SyncSchedule::saveFor(
+                    $key,
+                    $request->boolean('enabled'),
+                    array_map('intval', $validated['days']),
+                    $first->copy()->addMinutes($position * $gap)->format('H:i'),
+                    $request->user()->id,
+                );
+            }
+        });
+
+        $one = count($keys) === 1;
+        $what = $one ? 'Schedule' : count($keys).' schedules';
+        $times = $gap ? ' Times: '.$first->format('H:i').' to '.$last->format('H:i').", $gap minutes apart." : '';
 
         // Saying which, because a saved schedule that is off looks set up and never runs.
-        return $this->successResponse($request->boolean('enabled')
-            ? 'Schedule saved and turned on.'
-            : 'Schedule saved, but it is OFF, so it will not run.');
+        return $this->successResponse(($request->boolean('enabled')
+            ? "$what saved and turned on."
+            : "$what saved, but ".($one ? 'it is OFF, so it' : 'they are OFF, so they').' will not run.').$times);
     }
 
     // One row per item, scheduled or not.
@@ -110,6 +143,9 @@ class ScheduleController extends Controller implements HasMiddleware
                 'time' => $schedule->time ?? '',
                 'by' => $schedule ? (User::fullName($schedule->first_name, $schedule->last_name) ?: $schedule->email) : '',
                 'action' => $action,
+                // Not columns: what the Type and Schedule filters test.
+                'page' => $item['page'],
+                'on' => $on,
             ];
         })->values();
 

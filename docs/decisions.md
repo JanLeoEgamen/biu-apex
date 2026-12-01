@@ -125,6 +125,19 @@ Format: **what we chose**, **why**, **what it costs us**.
 - **Over:** a second row for the same email (needs a schema change and splits the run history), or restoring the old name, password and schedules (access that was removed would return unnoticed).
 - **Cost:** old runs by that person show the email until the next Google sign-in, and their schedules must be switched on again by hand.
 
+## D-021 Syncs of several farms start 3 minutes apart; no past months (2026-12-01)
+
+- **Chose:** the owner asked for Run all on EPP Sync, one schedule for many items and the scripts' 3 minute gap. When a request covers more than one farm, each sync starts 3 minutes after the one before: **Run all** delays the queued jobs, **Schedule several** saves staggered times. Applies to EPP too, not only the two scripts that had it. One farm's **Both** stays immediate; each daily job counts on its own, so the two MPLF ones are spaced too.
+- **No past month:** the owner said the sheet tabs hold only the current month, so syncing an earlier one would overwrite good data.
+- **Over:** a gap setting (nobody asked), or the scheduler delaying jobs itself (staggered times show in the table and can be edited one by one).
+- **Cost:** all 12 EPP syncs take 33 minutes to start, and their buttons stay locked until then.
+
+## D-022 Apps Script does the scheduling for now (2026-12-01)
+
+- **Chose:** the owner asked that scheduling stay in Apps Script, without removing it from the app. **Allow scheduled syncs** stays off; manual runs and **Run all** are used as before. While it is off the Schedules feature is not shown and its routes answer `404`.
+- **Over:** moving the triggers into the app (it is not on an always-on server yet), or removing `/schedules`.
+- **Cost:** scheduled runs do not appear in the app's history, and a manual run can still overlap one (KI-017).
+
 ## D-024 Retheme by redefining the accent colours (2026-12-01)
 
 The owner asked for a cooler, more futuristic colour theme. `indigo` and `violet` are redefined in `tailwind.config.js` (blue and cyan, one shade darker from 500 up for contrast) instead of renaming the classes in every view, controller and module. Cost: the class names no longer match the colours seen.

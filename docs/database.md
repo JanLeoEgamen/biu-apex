@@ -34,7 +34,8 @@ Applied migrations are never edited. Current set: `0001_01_01_000000_create_user
 `php artisan db:seed` runs `DatabaseSeeder`, which:
 
 1. calls `PermissionSeeder`: writes every name in `Role::PERMISSIONS` to `permissions` (`insertOrIgnore`), creates the `Super Admin` row in `roles` if missing, and **syncs `Super Admin` to hold every permission**. Idempotent, so it is safe to run on every deploy, and it is the only way a newly added permission reaches the DB and `Super Admin`. It clears Spatie's permission cache. It gives no account a role.
-2. calls `UserSeeder`: creates the owner from `SEED_OWNER_EMAIL` / `SEED_OWNER_PASSWORD` / `SEED_OWNER_FIRST_NAME` / `SEED_OWNER_LAST_NAME` (`config/seed.php`) and, only when `APP_ENV` is `local` or `testing`, `test@example.com` / `password`; both become `Super Admin`, and only if the email had no account (deleted ones included). See `security.md`.
+2. calls `SyncRoleSeeder`: creates the roles `EPP Sync`, `Farm Planning` and `Daily Farm` if missing, each with `view syncs` and that page's section of `Role::PERMISSION_SECTIONS` (EPP includes `run egg purchase`). An existing role of that name is not changed, so a permission added later has to be ticked by hand. It gives no account a role. Alone: `php artisan db:seed --class=SyncRoleSeeder`.
+3. calls `UserSeeder`: creates the owner from `SEED_OWNER_EMAIL` / `SEED_OWNER_PASSWORD` / `SEED_OWNER_FIRST_NAME` / `SEED_OWNER_LAST_NAME` (`config/seed.php`) and, only when `APP_ENV` is `local` or `testing`, `test@example.com` / `password`; both become `Super Admin`, and only if the email had no account (deleted ones included). See `security.md`.
 
 To seed only the catalogue (for example in production): `php artisan db:seed --class=PermissionSeeder`.
 

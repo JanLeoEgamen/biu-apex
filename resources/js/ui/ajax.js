@@ -60,6 +60,11 @@ export const send = async (form) => {
 export const load = async (url) => {
     try {
         const response = await fetch(url, { headers: HEADERS });
+
+        // Signed out meanwhile: reloading lands on the sign-in page.
+        if (response.status === 401) {
+            location.reload();
+        }
         const payload = await response.json().catch(() => ({}));
 
         return { ok: response.ok, payload };

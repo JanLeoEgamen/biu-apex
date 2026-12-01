@@ -30,10 +30,9 @@ class DashboardController extends Controller
             ];
         }
 
-        if ($request->user()->can('view schedules')) {
+        if ($request->user()->can('view schedules') && ScheduledSyncs::allowed()) {
             $data['schedules'] = [
                 'on' => SyncSchedule::getAll()->where('enabled', true)->count(),
-                'allowed' => ScheduledSyncs::allowed(),
                 'alive' => ScheduledSyncs::alive(),
             ];
         }

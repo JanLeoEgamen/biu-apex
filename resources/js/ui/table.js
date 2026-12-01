@@ -135,7 +135,8 @@ export function makeTable(element, options = {}, filters = []) {
                     }));
                 });
 
-                bar.append(pillGroup({
+                // Beside the card's title when the table names a place for it, else after the filters.
+                (document.querySelector(element.dataset.viewSlot || null) ?? bar).append(pillGroup({
                     label: 'View',
                     options: [{ label: 'Table', value: 'table' }, { label: 'Cards', value: 'cards' }],
                     active: view,
@@ -164,6 +165,15 @@ export function makeTable(element, options = {}, filters = []) {
             });
         },
         ...options,
+    });
+
+    // Signed out meanwhile: go to the sign-in page. `false` keeps DataTables from alerting.
+    table.on('xhr', (event, settings, json, xhr) => {
+        if (xhr?.status === 401) {
+            location.reload();
+
+            return false;
+        }
     });
 
     // AJAX navigation removes the page without a reload; destroy() also aborts a request in flight.

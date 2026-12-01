@@ -28,6 +28,9 @@ class SyncRun
     // Longer than a live run ever goes without logging (the 300s sync call): past it the worker is gone.
     private const SILENT_MINUTES = 11;
 
+    // The scripts' wait between farms.
+    private const GAP_MINUTES = 3;
+
     // Everything that can be run, keyed by the value stored in `item`.
     public static function items(): array
     {
@@ -94,6 +97,19 @@ class SyncRun
         return $items;
     }
 
+    // Minutes between each of these syncs: none for a single farm (its Both button), else the gap.
+    public static function gapMinutes(array $keys): int
+    {
+        // A daily job (it has a sheet) counts by itself: MPLF has two. Anything else counts by farm.
+        $units = array_filter(array_map(function (string $key) {
+            $item = self::items()[$key];
+
+            return isset($item['sheet']) ? $key : $item['farm'];
+        }, $keys));
+
+        return count(array_unique($units)) > 1 ? self::GAP_MINUTES : 0;
+    }
+
     // The newest runs (or just one) with the name of who asked, for the history table and the log.
     // `$page`: only the runs of that page's items (see PAGES).
     public static function latest(int $limit = 200, ?int $runId = null, ?string $page = null): Collection
@@ -139,9 +155,11 @@ class SyncRun
     }
 
     // Which of these items already have a run waiting or running?
-    // A run whose worker died blocks its item until someone presses Stop (see cancel), or for 2 hours.
+    // Dead runs are closed first, so opening a sync page or running again clears them.
     public static function unfinishedAmong(array $items): array
     {
+        self::closeDead();
+
         return DB::table(self::TABLE)
             ->whereIn('item', $items)
             ->whereIn('status', self::UNFINISHED)
@@ -162,8 +180,16 @@ class SyncRun
             return array_map(fn (string $item) => self::createRun($item, $userId, $scheduled, $date), $items);
         });
 
-        foreach ($runIds ?? [] as $runId) {
-            RunSync::dispatch($runId);
+        $gap = self::gapMinutes($items);
+
+        foreach ($runIds ?? [] as $position => $runId) {
+            $startsAt = now(config('mergepoint.timezone'))->addMinutes($position * $gap);
+
+            if ($position && $gap) {
+                self::addLog($runId, 'Waiting its turn, starts at about '.$startsAt->format('H:i').'.', fromWorker: false);
+            }
+
+            RunSync::dispatch($runId)->delay($startsAt);
         }
 
         return $runIds !== null;
@@ -217,12 +243,7 @@ class SyncRun
             return 'cancelled';
         }
 
-        // A silent worker is a dead one: close the run so the item can be run again.
-        $dead = $run()->whereIn('status', ['running', 'stopping'])
-            ->where('updated_at', '<', now()->subMinutes(self::SILENT_MINUTES))
-            ->update([...$cancelled, 'message' => 'Closed: the worker stopped responding. Check the data before running again.']);
-
-        if ($dead) {
+        if (self::closeDead($runId)) {
             return 'cancelled';
         }
 
@@ -230,6 +251,21 @@ class SyncRun
         $run()->where('status', 'running')->update(['status' => 'stopping']);
 
         return self::stopRequested($runId) ? 'stopping' : null;
+    }
+
+    // A silent worker is a dead one: close its run (or every such run) so the item can be run again.
+    private static function closeDead(?int $runId = null): int
+    {
+        return DB::table(self::TABLE)
+            ->when($runId, fn ($query) => $query->where('id', $runId))
+            ->whereIn('status', ['running', 'stopping'])
+            ->where('updated_at', '<', now()->subMinutes(self::SILENT_MINUTES))
+            ->update([
+                'status' => 'cancelled',
+                'message' => 'Closed: the worker stopped responding. Check the data before running again.',
+                'finished_at' => now(),
+                'updated_at' => now(),
+            ]);
     }
 
     public static function stopRequested(int $runId): bool

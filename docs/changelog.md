@@ -9,14 +9,33 @@ Updated when: every feature, fix, error resolved, or schema or permission change
 
 - fix: in dark mode, hovering **Log out** or **Profile** in the account menu no longer turns the row white with unreadable text, and the menu casts a dark shadow instead of a bright glow.
 
+- change: the History **View** switch (Table / Cards) sits on the title row, leaving the filters and search on one line.
+- fix: a stray vertical scrollbar on the History table.
+
 - change: on signed-out pages the card's layers are even rings on all sides instead of stepping out top-left, with more room under the logo. Deploy: `npm run build`.
+
+- change: sync history has tighter cells, status, period and time on one line, and a search box that fills its row. Deploy: `npm run build`.
+
+- change: sync pages are two columns on wide screens (1280px up): compact run rows on the left (global actions, then farms), Live log and History on the right. Deploy: `npm run build`.
 - fix: dialogs open in the middle of the screen instead of at the top.
 
 - change: cards on signed-in pages lose the stacked layers, which collided in grids, and keep a thin edge and glow; the sync pages have tighter, even spacing. Deploy: `npm run build`.
+
+- change: sync pages are better balanced: single-run cards and **All farms** put the name on the left and the button on the right, with more room around the stacked card layers. Deploy: `npm run build`.
 - change: new colour theme across the app: electric blue to cyan in place of indigo to violet, soft background glows in light and dark, and visible edges on cards and the layers behind them (D-024). Deploy: `npm run build`.
 - change: new welcome page (`GET /`) in place of Laravel's starter page: logo with animated data streams merging into it (CSS only, still for reduced motion), headline, **Log in** or **Go to dashboard**, three feature tiles and the theme toggle. Deploy: `npm run build`.
 - change: the signed-out pages (login, password reset and the rest of the guest layout) show the same data streams (`x-merge-streams`) flowing in behind the card. Deploy: `npm run build`.
 - fix: on those pages the theme toggle sat above the logo instead of top right; the component's `relative` beat the `absolute` passed to it.
+- feature: more table filters: sync history (Sync, Status, Started), Schedules (Type, Schedule, Day) and Users (Status). Deploy: `npm run build`.
+- fix: a run whose worker died is closed by itself after 11 silent minutes (KI-018).
+- fix: an expired session goes to the sign-in page instead of a browser alert and a stalled log (KI-019).
+- feature: a toast when a sync run ends, while its page is open (KI-020).
+- fix: the two MPLF daily jobs start 3 minutes apart like the other daily jobs (KI-025). Deploy: `npm run build`, `php artisan queue:restart`.
+- feature: `SyncRoleSeeder` creates one role each for EPP Sync, Farm Planning and Daily Farm. Deploy: `php artisan db:seed --class=SyncRoleSeeder --force`.
+- change (access): while **Allow scheduled syncs** is off, Schedules is gone from the sidebar and dashboard and its routes answer `404`. Saved schedules are kept.
+- decision: Apps Script stays the only scheduler for now; the app's schedules are kept but left switched off (D-022).
+- docs: runbook steps and a script for removing the Apps Script triggers when a schedule moves into the app (KI-017).
+- feature: **Run all** on EPP Sync, and **Schedule several** on `/schedules` to give many syncs one set of days and a time. Syncs of more than one farm start 3 minutes apart (including the existing Run all on Farm Planning and Daily Farm). `PUT /schedules` takes `items[]` instead of `item`. Deploy: `npm run build`, `php artisan queue:restart`.
 - change (auth): users are now **invited**. Public registration (`GET /register`, `POST /register`) is removed; `POST /users` takes only email and roles and emails a sign-in link; the name is filled in on the first Google sign-in. Deploy: a working mailer.
 - feature: inviting a deleted user's email restores that account with the new roles; its old password, sessions and reset tokens are dropped and its schedules switched off.
 - feature: **Resend invite** on invited users (`POST /users/{id}/invite`, `create users`, 6 a minute).
