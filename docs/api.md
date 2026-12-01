@@ -13,6 +13,8 @@ Auth column: **guest** = signed-out only, **auth** = signed in, **verified** = s
 | `POST /register` | guest | `first_name`, `last_name`, `email` (unique), `password` + `password_confirmation`; signs in, redirects to `/dashboard`. The new account has no role |
 | `GET /login` | guest | login form |
 | `POST /login` | guest | `email`, `password`, optional `remember`; rate limited by `LoginRequest` (5 attempts). A deleted user cannot sign in |
+| `GET /auth/google` | guest | redirects to Google's sign-in; `404` when `services.google.client_id` is not set |
+| `GET /auth/google/callback` | guest | signs in the existing account with the same verified email, never creates one; otherwise back to `/login` with the reason under `email`. `404` when not set up |
 | `GET /forgot-password` | guest | request reset link form |
 | `POST /forgot-password` | guest | `email`; sends reset link |
 | `GET /reset-password/{token}` | guest | new password form |

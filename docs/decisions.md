@@ -106,3 +106,9 @@ Format: **what we chose**, **why**, **what it costs us**.
 - **Chose:** the owner asked for a scheduler per item with an on/off switch in System Configuration. This replaces the part of D-016 that kept the schedule in Apps Script (the Apps Script trigger stays until someone deletes it).
 - **How:** weekdays and one time per item; off by default at both levels; a run belongs to whoever set the schedule and needs their permission each time; late by more than 10 minutes means skipped.
 - **Cost:** a third process (or cron) must run, and the app must be on an always-on server before the schedule can be trusted.
+
+## D-018 Google sign-in only for existing accounts (2026-12-01)
+
+- **Chose:** Laravel Socialite; the Google email (verified) must match an account an admin already has under `/users`. Password sign-in stays.
+- **Over:** creating an account on first Google sign-in (anyone with a Google account would get in, and a domain allow-list would be a second access rule), or a `google_id` column (not needed while email is the match).
+- **Cost:** an admin still creates each user, with a password. If an email address moves to another person, so does the access.

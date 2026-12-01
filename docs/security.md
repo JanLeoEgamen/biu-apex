@@ -9,6 +9,7 @@ Updated when: auth, permissions, roles, validation, uploads, config or secrets c
 - CSRF is on for every non-GET route (Laravel default).
 - Users are soft deleted (`users.deleted_at`). `User` uses `SoftDeletes`, so Laravel's login lookup skips a deleted account: it cannot sign in.
 - Email verification is not enforced: see `known-issues.md` KI-002.
+- **Sign in with Google** (`Auth\GoogleController`, Laravel Socialite) is on only when `GOOGLE_CLIENT_ID` is set. It signs in an **existing, not deleted** account whose email equals the Google one, only if Google says the email is verified. It never creates an account or gives a role. Socialite checks the OAuth `state`; the session is regenerated. `GOOGLE_CLIENT_SECRET` lives in `.env` only. Whoever controls a Google account with a user's email can sign in as them, so keep user emails on addresses the team controls.
 
 ## Permissions
 

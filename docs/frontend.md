@@ -50,7 +50,7 @@ The Users and Roles features are **one view each, nothing else**: the table, the
 |---|---|
 | `resources/views/welcome.blade.php` | public landing page at `GET /` |
 | `resources/views/dashboard.blade.php` | `GET /dashboard`: stat tiles (queued or running, succeeded and failed today, schedules on) and a Recent runs table, each shown only with `view syncs` or `view schedules`. No module: it updates on the next visit |
-| `resources/views/auth/login.blade.php` | login |
+| `resources/views/auth/login.blade.php` | login, plus **Sign in with Google** when `services.google.client_id` is set |
 | `resources/views/auth/register.blade.php` | registration |
 | `resources/views/auth/forgot-password.blade.php` | request reset link |
 | `resources/views/auth/reset-password.blade.php` | choose new password |

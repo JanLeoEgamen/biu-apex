@@ -8,6 +8,8 @@ Updated when: every feature, fix, error resolved, or schema or permission change
 
 - error: local XAMPP MySQL would not start (InnoDB corruption, `log sequence number ... is in the future`). Recovered at `innodb_force_recovery=6`, exported and rebuilt the data folder. Steps are in `runbook.md`. No code change.
 
+- feature: **Sign in with Google** for existing accounts (`GET /auth/google`, `GET /auth/google/callback`, package `laravel/socialite`). It never creates an account, and Google always asks which account to use. `APP_URL` must be the address the app is opened on (the callback is built from it). Deploy: `composer install`, add `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` to `.env`, `php artisan config:cache`.
+
 - feature: sync cards show each item's last run and lock while it is queued or running; the confirmation on EPP Sync and Farm Planning names the month being replaced; `GET /syncs/log` also returns `period`, `busy` and `last`.
 
 - fix: the sync history no longer replays its fade on every refresh, and now picks up a teammate's or scheduled run. The delete-account text no longer claims data is permanently deleted. Each page has its own browser tab title.

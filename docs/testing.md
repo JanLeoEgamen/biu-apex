@@ -18,6 +18,7 @@ Pest 4 on top of PHPUnit. Updated when: tests, helpers, the test command or the 
 ## Coverage
 
 - Breeze's auth, password and profile flows (`tests/Feature/Auth/*`, `tests/Feature/ProfileTest.php`) plus two example tests.
+- `tests/Feature/Auth/GoogleSignInTest.php`: Google sign-in with a faked Socialite (existing account, never creates one, unverified email, deleted account, forged state, account chooser and callback address, off without a client id).
 - `tests/Feature/UserManagementTest.php`: access control per permission, create (at least one role, hashed password, lowercase unique email), update (blank password, role replacement), soft delete (row stays, roles go, sign in stops, email stays taken), self and Super Admin deletion refused, button visibility, `404` for a missing or non-numeric id, `DELETE /profile` for a Super Admin.
 - `tests/Feature/PrivilegeRulesTest.php`: the `AccessGuard` rules, one test per row of the table in `security.md`: giving a role, editing or re-passwording a stronger account, direct permissions, own roles, putting permissions into a role, editing or stripping a stronger role.
 - `tests/Feature/RoleManagementTest.php`: access control, create/rename/clear/delete, id validation, protected role, role-in-use refusal, the grouped permission picker, `PermissionSeeder` (idempotent, `Super Admin` holds everything, picks up a later permission), `UserSeeder` (owner, dev account, never promotes an existing account) and the in-place rename migration.
