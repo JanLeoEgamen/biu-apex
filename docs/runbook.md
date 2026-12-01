@@ -104,6 +104,15 @@ The database does not hold the uploaded logo: copy `storage/app/public` too.
 
 Never run the test suite against the production database: `RefreshDatabase` drops every table. Tests use `biu-mergepoint-sync_test` through `phpunit.xml`.
 
+## Recovery: local XAMPP MySQL will not start (InnoDB corruption)
+
+The sign is `log sequence number ... is in the future` or `Data structure corruption` in `C:\xampp\mysql\data\mysql_error.log`.
+
+1. With MySQL stopped, copy `C:\xampp\mysql\data` somewhere safe. Delete nothing.
+2. On a **second copy**, start `mysqld` with its data and InnoDB directories pointed there, on another port, with `--innodb-force-recovery=1`, raising the level only until it stays up (5 and 6 can lose recent writes).
+3. `mysqldump --databases <name>` each database and check each file ends with `Dump completed`.
+4. Rename `data`, copy `C:\xampp\mysql\backup` to `data`, start MySQL normally and import the dumps. This resets MySQL accounts and passwords to XAMPP's defaults.
+
 ## Logs
 
 `storage/logs/laravel.log` (daily rotation depends on `LOG_STACK`). Locally `php artisan pail` tails it live.
