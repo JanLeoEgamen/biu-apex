@@ -9,7 +9,7 @@ The users, roles and permissions part follows the architecture of the owner's ot
 - PHP 8.2+ (dev machine runs 8.4), Laravel 12, Blade views, Alpine.js, Tailwind CSS 3 (via Vite 6), Laravel Breeze (Blade flavour) for auth.
 - MySQL (MariaDB 10.4 locally). Dev DB `biu-mergepoint-sync`, test DB `biu-mergepoint-sync_test`.
 - `spatie/laravel-permission` 8 for roles and permissions (`HasRoles` on `User`, guard `web`, teams off). Its `Role` model is replaced by `App\Models\Role` (`config/permission.php`).
-- `laravel/socialite` for **Sign in with Google**, existing accounts only (`decisions.md` D-018).
+- `laravel/socialite` for **Continue with Google**, existing accounts only (`decisions.md` D-018).
 - Pest 4 for tests. Pint for formatting.
 - Sessions and cache use the `file` driver (no database round trip); the queue uses `database` (table `jobs`).
 - `yajra/laravel-datatables-oracle` (the server side of the AJAX tables) and `datatables.net` + `datatables.net-dt` (the browser side). Users and roles are AJAX pages with modals; see `decisions.md` D-011.

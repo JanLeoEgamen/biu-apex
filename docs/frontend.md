@@ -51,7 +51,7 @@ The Users and Roles features are **one view each, nothing else**: the table, the
 |---|---|
 | `resources/views/welcome.blade.php` | public landing page at `GET /`, its own full-page markup: logo with `merge-pulse` data streams, **Log in** or **Go to dashboard**, three `layer-tile` features |
 | `resources/views/dashboard.blade.php` | `GET /dashboard`: stat tiles (queued or running, succeeded and failed today, schedules on) and a Recent runs table, each shown only with `view syncs` or `view schedules`. No module: it updates on the next visit |
-| `resources/views/auth/login.blade.php` | login, plus **Sign in with Google** when `services.google.client_id` is set |
+| `resources/views/auth/login.blade.php` | login; when `services.google.client_id` is set, **Continue with Google** is the primary button, at the bottom, and the email form above it is hidden behind **Use email and password** (Alpine; open after an error or status message) |
 | `resources/views/auth/forgot-password.blade.php` | request reset link |
 | `resources/views/auth/reset-password.blade.php` | choose new password |
 | `resources/views/auth/verify-email.blade.php` | verification notice |

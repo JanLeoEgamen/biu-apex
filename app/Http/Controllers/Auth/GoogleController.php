@@ -12,7 +12,7 @@ use Illuminate\Support\Str;
 use Laravel\Socialite\Facades\Socialite;
 use Symfony\Component\HttpFoundation\RedirectResponse as ProviderRedirect;
 
-// "Sign in with Google". It only signs in an account that already exists: access is still given
+// "Continue with Google". It only signs in an account that already exists: access is still given
 // by an admin under /users, never by owning a Google account.
 class GoogleController extends Controller
 {
