@@ -34,6 +34,8 @@ const start = () => {
     const table = makeTable(tableElement, {
         // The server already sends the newest run first.
         order: [],
+        // It refreshes itself every few seconds; a "Processing" box each time would blink.
+        processing: false,
         columns: [
             { data: 'sync' },
             { data: 'state' },
@@ -45,7 +47,11 @@ const start = () => {
         ],
     });
 
-    const reload = () => table.ajax.reload(null, false);
+    // Only the first draw animates: replaying the row fade on every refresh reads as flicker.
+    const reload = () => {
+        tableElement.classList.add('is-refreshing');
+        table.ajax.reload(null, false);
+    };
 
     let timer;
 

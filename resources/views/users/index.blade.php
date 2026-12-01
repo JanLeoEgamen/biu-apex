@@ -1,6 +1,6 @@
 {{-- The whole Users feature lives on this one page: the table (fed by AJAX from UserController@index),
      the Add/Edit modal and the delete confirmation. Behaviour: resources/js/pages/users.js. --}}
-<x-app-layout>
+<x-app-layout :title="__('Users')">
     <x-slot name="header">
         <div class="flex items-center justify-between gap-4">
             <div>

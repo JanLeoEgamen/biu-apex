@@ -290,6 +290,11 @@
     @apply bg-indigo-50/50;
 }
 
+/* A table that refreshes itself (the sync history) does not replay the fade. */
+.dt-container table.dataTable.is-refreshing tbody tr {
+    animation: none;
+}
+
 /*
  * Card view (the "View" control built by ui/table.js): the same rows laid out as a grid. The header
  * row stays as the sort buttons; each cell is labelled from data-label.

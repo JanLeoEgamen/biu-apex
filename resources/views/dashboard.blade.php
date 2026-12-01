@@ -1,4 +1,4 @@
-<x-app-layout>
+<x-app-layout :title="__('Dashboard')">
     <x-slot name="header">
         <h2 class="text-2xl font-bold tracking-tight text-slate-800 dark:text-slate-100">{{ __('Dashboard') }}</h2>
         <p class="mt-1 text-sm text-slate-500">{{ __('Welcome, :name.', ['name' => auth()->user()->name]) }}</p>

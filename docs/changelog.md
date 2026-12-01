@@ -4,6 +4,8 @@ Updated when: every feature, fix, error resolved, or schema or permission change
 
 ## [Unreleased]
 
+- fix: the sync history no longer replays its fade on every refresh, and now picks up a teammate's or scheduled run. The delete-account text no longer claims data is permanently deleted. Each page has its own browser tab title.
+
 - feature: the **Dashboard** shows runs queued or running, succeeded and failed today, schedules on, and the 8 newest runs, each only to those with `view syncs` / `view schedules`.
 
 - feature: **Daily Farm** page (`/syncs/daily-farm`): eight daily farm operations jobs (`GET .../ingest/dailyFarmOperations`), **Run all** and `/schedules` (which now shows 50 rows per page). Seven `run-daily <farm>` permissions, new farm row CEBU on the roles page. Deploy: add `DAILY_FARM_GOOGLE_SHEET_ID`, `MPLF_H1_10_GOOGLE_SHEET_ID`, `MPLF_H11_20_GOOGLE_SHEET_ID` to `.env`, `php artisan db:seed --class=PermissionSeeder`, `php artisan queue:restart`.

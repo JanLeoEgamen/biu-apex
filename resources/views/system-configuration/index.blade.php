@@ -1,5 +1,5 @@
 {{-- The system's name and logo. A plain form on purpose: the full reload redraws the brand everywhere. --}}
-<x-app-layout>
+<x-app-layout :title="__('System Configuration')">
     <x-slot name="header">
         <h2 class="text-2xl font-bold tracking-tight text-slate-800 dark:text-slate-100">{{ __('System Configuration') }}</h2>
         <p class="mt-1 text-sm text-slate-500">{{ __('The name and logo everyone sees, and how syncs run.') }}</p>

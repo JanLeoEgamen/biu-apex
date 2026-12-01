@@ -8,7 +8,7 @@
         'updates' => [__('Data Updates'),__('Update the DTR STS data and refresh the reporting summaries in MergePoint.')],
     ][$page];
 @endphp
-<x-app-layout>
+<x-app-layout :title="$title">
     <x-slot name="header">
         <h2 class="text-2xl font-bold tracking-tight text-slate-800 dark:text-slate-100">{{ $title }}</h2>
         <p class="mt-1 text-sm text-slate-500">{{ $subtitle }}</p>

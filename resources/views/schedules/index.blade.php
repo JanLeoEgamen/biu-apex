@@ -1,6 +1,6 @@
 {{-- The whole Schedules feature on one page: one row per sync (fed by AJAX from ScheduleController@index)
      and the Edit modal. The master switch lives in System Configuration. Behaviour: resources/js/pages/schedules.js. --}}
-<x-app-layout>
+<x-app-layout :title="__('Schedules')">
     <x-slot name="header">
         <h2 class="text-2xl font-bold tracking-tight text-slate-800 dark:text-slate-100">{{ __('Schedules') }}</h2>
         <p class="mt-1 text-sm text-slate-500">{{ __('Run a sync by itself on chosen days. Times are :zone time.', ['zone' => config('mergepoint.timezone')]) }}</p>

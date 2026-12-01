@@ -1,7 +1,7 @@
 {{-- The whole Roles feature lives on this one page: the table (fed by AJAX from RoleController@index),
      the Add/Edit modal with the grouped permission picker, and the delete confirmation.
      Behaviour: resources/js/pages/roles.js. --}}
-<x-app-layout>
+<x-app-layout :title="__('Roles')">
     <x-slot name="header">
         <div class="flex items-center justify-between gap-4">
             <div>
