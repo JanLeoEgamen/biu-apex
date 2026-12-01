@@ -77,6 +77,30 @@ test('the account stands when the invitation email cannot be sent', function () 
     expect(User::where('email', 'new@example.com')->exists())->toBeTrue();
 });
 
+test('an invitation can be sent again, only while the person has no name and only within your access', function () {
+    Notification::fake();
+    seedPermissions();
+    $admin = userWith('view users', 'create users');
+    $invited = User::factory()->create(['first_name' => '', 'last_name' => '']);
+    $named = User::factory()->create();
+    $boss = superAdmin();
+    $boss->update(['first_name' => '', 'last_name' => '']);
+
+    expect(rowOf(feedRows($admin, '/users'), $invited->id)['action'])->toContain(route('users.invite', $invited->id))
+        ->and(rowOf(feedRows($admin, '/users'), $named->id)['action'])->not->toContain('/invite')
+        ->and(rowOf(feedRows($admin, '/users'), $boss->id)['action'])->not->toContain('/invite');
+
+    $this->actingAs($admin)->postJson("/users/{$invited->id}/invite")->assertOk();
+    Notification::assertSentTo($invited, UserInvited::class);
+
+    $this->actingAs($admin)->postJson("/users/{$named->id}/invite")->assertUnprocessable();
+    $this->actingAs($admin)->postJson("/users/{$boss->id}/invite")->assertForbidden();
+    $this->actingAs($admin)->postJson('/users/999999/invite')->assertNotFound();
+    $this->actingAs(userWith('view users'))->postJson("/users/{$invited->id}/invite")->assertForbidden();
+
+    Notification::assertCount(1);
+});
+
 test('email must be lowercase and unique', function () {
     $admin = userWith('create users');
     $role = roleWith('editor');

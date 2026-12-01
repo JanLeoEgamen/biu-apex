@@ -25,7 +25,9 @@ class UserController extends Controller implements HasMiddleware
     {
         return [
             new Middleware('permission:view users', only: ['index']),
-            new Middleware('permission:create users', only: ['store']),
+            new Middleware('permission:create users', only: ['store', 'invite']),
+            // Each call sends an email.
+            new Middleware('throttle:6,1', only: ['invite']),
             new Middleware('permission:edit users', only: ['edit', 'update']),
             new Middleware('permission:delete users', only: ['destroy']),
         ];
@@ -51,8 +53,15 @@ class UserController extends Controller implements HasMiddleware
                 ->addColumn('action', function (object $user) use ($guard) {
                     $buttons = '';
 
-                    // No Edit or Delete on an account with more access than yours.
+                    // No buttons on an account with more access than yours.
                     $manageable = $guard->coversUser((int) $user->id);
+
+                    if (auth()->user()->can('create users') && $manageable && $user->invited) {
+                        $buttons .= '<button type="button" data-row-action="invite"'
+                            .' data-invite-url="'.e(route('users.invite', $user->id)).'"'
+                            .' data-loading-label="'.e(__('Sending...')).'"'
+                            .' class="row-btn row-btn-edit">'.e(__('Resend invite')).'</button>';
+                    }
 
                     if (auth()->user()->can('edit users') && $manageable) {
                         $buttons .= '<button type="button" data-row-action="edit"'
@@ -178,16 +187,49 @@ class UserController extends Controller implements HasMiddleware
 
         $userId = User::createUser($validated, $validated['roles']);
 
-        try {
-            User::findOrFail($userId)->notify(new UserInvited);
-        } catch (Exception $e) {
-            // The account stands: they can sign in without the email.
-            report($e);
-
+        // The account stands even if the email fails: they can sign in without it.
+        if (! $this->sendInvitation(User::findOrFail($userId))) {
             return $this->successResponse('User created, but the invitation email could not be sent. Ask them to open the sign-in page.');
         }
 
         return $this->successResponse('Invitation sent to '.$validated['email'].'.');
+    }
+
+    // Send the invitation again, to someone who has no name yet (so is still shown as Invited).
+    public function invite(Request $request, $id): JsonResponse
+    {
+        $user = User::find((int) $id);
+
+        if (! $user) {
+            return $this->errorResponse('User not found.', 404);
+        }
+
+        if (! AccessGuard::for($request->user())->coversUser((int) $id)) {
+            return $this->errorResponse(self::BEYOND_YOUR_ACCESS, 403);
+        }
+
+        if ($user->first_name !== '' || $user->last_name !== '') {
+            return $this->errorResponse('This person has already signed in or has a name.', 422);
+        }
+
+        if (! $this->sendInvitation($user)) {
+            return $this->errorResponse('The invitation email could not be sent. Try again later.', 502);
+        }
+
+        return $this->successResponse('Invitation sent to '.$user->email.'.');
+    }
+
+    private function sendInvitation(User $user): bool
+    {
+        try {
+            $user->notify(new UserInvited);
+
+            return true;
+        } catch (Exception $e) {
+            report($e);
+
+            return false;
+        }
     }
 
     public function update(Request $request, $id): JsonResponse

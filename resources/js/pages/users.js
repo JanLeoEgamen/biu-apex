@@ -142,6 +142,26 @@ const start = () => {
             return;
         }
 
+        if (button.dataset.rowAction === 'invite') {
+            // The row is not a form: one is built to carry the CSRF token.
+            const request = document.createElement('form');
+
+            request.action = button.dataset.inviteUrl;
+            request.append(form.querySelector('input[name="_token"]').cloneNode());
+
+            const done = busy(button);
+
+            try {
+                const { ok, payload } = await send(request);
+
+                showToast(ok ? payload.message : messages(payload)[0] ?? 'Unable to send the invitation.', ok ? 'success' : 'error');
+            } finally {
+                done();
+            }
+
+            return;
+        }
+
         if (button.dataset.rowAction === 'delete') {
             deleteForm.action = button.dataset.deleteUrl;
             deleteSubject.textContent = button.dataset.name ?? '';

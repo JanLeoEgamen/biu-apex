@@ -25,7 +25,7 @@ Open gaps, each with an ID. Updated when: a gap is found or fixed. Move fixed it
 | KI-020 | There is no notice when a sync run finishes. | Toast when an item leaves `busy` in `resources/js/pages/syncs.js`. |
 | KI-021 | Accessibility: modals have no `role="dialog"` / `aria-modal`, the user, role and schedule modals do not take focus; `text-slate-400` on white and `text-slate-500` on dark cards are below 4.5:1 contrast. | Fix in `<x-modal>` and the few text classes. |
 | KI-022 | Profile and form inputs still use Breeze's styling. | Restyle the shared input component and the profile page. |
-| KI-023 | An invitation cannot be sent again, and a deleted user cannot be invited again (their email stays taken). | Add a **Resend invitation** row button, and decide whether inviting a deleted email should restore the account. |
+| KI-023 | A deleted user cannot be invited again (their email stays taken). | Decide whether inviting a deleted email should restore the account. |
 
 ## Fixed
 

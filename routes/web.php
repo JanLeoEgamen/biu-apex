@@ -33,6 +33,8 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/users', [UserController::class, 'index'])->name('users.index');
     Route::post('/users', [UserController::class, 'store'])->name('users.store');
+    Route::post('/users/{id}/invite', [UserController::class, 'invite'])
+        ->whereNumber('id')->name('users.invite');
     Route::get('/users/{id}/edit', [UserController::class, 'edit'])
         ->whereNumber('id')->name('users.edit');
     Route::put('/users/{id}', [UserController::class, 'update'])

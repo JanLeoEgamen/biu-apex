@@ -19,7 +19,7 @@ Model: users get **roles**, roles get **permissions**, controllers require a per
 | Permission | Grants |
 |---|---|
 | `view users` | `GET /users` |
-| `create users` | `POST /users` |
+| `create users` | `POST /users`, `POST /users/{id}/invite` (throttled 6/min, `AccessGuard` applies) |
 | `edit users` | `GET /users/{id}/edit`, `PUT /users/{id}` (name, email, password, roles) |
 | `delete users` | `DELETE /users/{id}` |
 | `view roles` | `GET /roles` |
