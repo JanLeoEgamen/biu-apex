@@ -4,6 +4,8 @@ Updated when: every feature, fix, error resolved, or schema or permission change
 
 ## [Unreleased]
 
+- change: VLF has EPP **Brown** again (with **Both** and its Brown schedule); **Run all** on `/syncs` is 11 syncs. Only SPLF Brown stays in `missing_tabs`. Deploy: `php artisan config:clear` (or `config:cache`), `php artisan queue:restart`.
+
 - change: SPLF and VLF have no Brown for now, so their **Brown** (and **Both**) buttons, and their Brown schedules, are gone; **Run all** on `/syncs` is 10 syncs. Set by `missing_tabs` in `config/mergepoint.php`. Past Brown runs stay in `sync_runs` but are no longer listed on `/syncs`; saved schedules and the `run-brown splf` / `run-brown vlf` permissions are kept for when it returns. Deploy: `php artisan config:clear` (or `config:cache`), `php artisan queue:restart`.
 
 - error: SPLF **White** / **Brown** failed with `HTTP 500 ... Google Sheets API read failed ... Requested entity was not found` while the Apps Script worked. Root cause: `EPP_SPLF_GOOGLE_SHEET_ID` in `.env` was cut off (35 of 44 characters). Restored the full ID; no code change. Check the same key on any other machine, then `php artisan queue:restart`.
