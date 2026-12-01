@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\ApplySystemConfiguration;
+use App\Http\Middleware\ServerTiming;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -28,6 +29,9 @@ return Application::configure(basePath: dirname(__DIR__))
         // Signs out a session whose account password has changed since (a restored account gets a new
         // one). Needed because file sessions cannot be deleted by user the way the table rows can.
         $middleware->authenticateSessions();
+
+        // Opt-in `Server-Timing` header (SERVER_TIMING=true): first, so it wraps everything else.
+        $middleware->prependToGroup('web', ServerTiming::class);
     })
     ->withExceptions(function (Exceptions $exceptions) {
         //

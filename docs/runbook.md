@@ -16,6 +16,7 @@ Nothing has been deployed yet, so the deploy section is a checklist derived from
 | `QUEUE_CONNECTION` | `database` | **a queue worker must be running**, or syncs stay `Queued` |
 | `DB_PERSISTENT`, `DB_EMULATE_PREPARES` | `true` only when the database is on another machine | same advice: with the database on the same host they gain little |
 | `AUTH_CACHE_TTL` | unset (300) | `0` if several machines share the database |
+| `SERVER_TIMING` | `true` while looking into speed | `false` (default), `true` only while diagnosing |
 | `MERGEPOINT_CLIENT_ID`, `MERGEPOINT_CLIENT_SECRET`, `EPP_<FARM>_GOOGLE_SHEET_ID` (six), `FARM_PLANNING_<FARM>_GOOGLE_SHEET_ID` (six), `DAILY_FARM_GOOGLE_SHEET_ID`, `MPLF_H1_10_GOOGLE_SHEET_ID`, `MPLF_H11_20_GOOGLE_SHEET_ID` | from the Apps Script properties | the same |
 | `MERGEPOINT_TEST_MODE` | `true` (nothing is sent) | only the starting value: use the **Test mode** switch in System Configuration |
 | `MERGEPOINT_TIMEZONE` | `Asia/Manila` (decides which month is synced) | the same |
@@ -38,6 +39,8 @@ Run in this order. Take a database backup first (below).
 Smoke test after deploying: sign in, open `GET /users` and `GET /roles`, and confirm a user with no role gets `403` on both.
 
 ## Slow pages
+
+- **Where the time goes:** with `SERVER_TIMING=true`, DevTools (Network, the request, Timing, **Server Timing**) shows `boot`, `total` and `db` in ms, the query count, and how PHP is served. "Waiting for server response" minus `total` is time before PHP started: the request waited in line or the web server is slow. Only people with `view audit logs` get the header.
 
 - Time is mostly database round trips. Check the `.env` keys above, then restart the web server **and** the queue worker; changing `SESSION_DRIVER` signs everyone out once.
 - The first request after a restart or a long idle opens a new connection and takes about a second longer.

@@ -61,7 +61,7 @@ Validation is inline in the controller (Breeze's pattern); only `ProfileUpdateRe
 | Path | What lives there |
 |---|---|
 | `app/Http/Controllers` | resource controllers (`Auth/` is Breeze's), each with `middleware()` |
-| `app/Http/Middleware` | `ApplySystemConfiguration` (saved name and logo into config) |
+| `app/Http/Middleware` | `ApplySystemConfiguration` (saved name and logo into config), `ServerTiming` (opt-in timing header) |
 | `app/Auth` | `CachedUserProvider`: the signed-in user, roles and permissions served from the cache until a write changes them |
 | `app/Http/Requests` | Form Requests (Breeze's only) |
 | `app/Models` | `User` (Eloquent for login + static query-builder methods), `Role` (the permission catalogue and role queries), `Setting` (key => value system settings), `SyncRun` (run history, queueing and the catalogue of runnable items), `SyncSchedule` |

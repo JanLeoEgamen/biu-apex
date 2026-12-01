@@ -55,4 +55,4 @@ Schedules, both System Configuration switches and a real `schedule:run` were che
 
 ## Baseline
 
-**142 tests, 664 assertions**, all passing. Update this number whenever tests are added or removed.
+**174 tests, 812 assertions**, all passing. Update this number whenever tests are added or removed.
