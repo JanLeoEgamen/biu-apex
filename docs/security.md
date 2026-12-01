@@ -28,6 +28,7 @@ Model: users get **roles**, roles get **permissions**, controllers require a per
 | `create roles` | `GET /roles/create`, `POST /roles` |
 | `edit roles` | `GET /roles/{id}/edit`, `PUT /roles/{id}` (name and permissions) |
 | `delete roles` | `DELETE /roles/{id}` |
+| `view audit logs` | `GET /audit-logs`: everyone's actions, email addresses and IPs. Only `Super Admin` has it until a role is given it |
 | `view system configuration` | `GET /system-configuration` |
 | `edit system configuration` | `PUT /system-configuration` (system name and logo shown to everyone, **test mode** and the scheduled-syncs switch) |
 | `view syncs` | `GET /syncs`, `GET /syncs/farm-planning`, `GET /syncs/daily-farm`, `GET /syncs/data-updates`, and is required (with the item's own) for `POST /syncs`. Shows everyone's run history, also the recent runs on `GET /dashboard` |
@@ -102,6 +103,18 @@ Validation is inline in controllers (`$request->validate()`), and Blade escapes 
 - `.env` is git-ignored; only `.env.example` is committed and it holds no secrets.
 - `APP_KEY` must be generated per environment (`php artisan key:generate`).
 
+## Audit log
+
+`App\Models\AuditLog::record()` writes one row to `audit_logs`; the page is `/audit-logs`.
+
+- **Recorded:** users (invite, resend, edit, delete), roles (create, edit, delete, with the permissions added and removed), system configuration (test mode included), schedules, syncs queued, cancelled or stopped, own profile and password changes, own account deletion, and sign in, sign out, failed sign in, lockout and password reset (from Laravel's auth events, so password and Google sign-in alike).
+- **Not recorded:** page views, refused requests (`403`, validation), scheduled runs (they are in the sync history), a refused Google sign-in, and anything done from the console, a seeder or the database.
+- **Never stored:** passwords (a change says only that it changed) and tokens. A failed sign in keeps the address typed and no account name.
+- **Append only** in the app: there is no route or method that updates or deletes a row. The database itself does not enforce it.
+- **A failed write is reported to the log and never blocks the action.**
+- **Personal data:** names, emails and IP addresses. Give `view audit logs` to few people. Text people typed is escaped in the feed.
+- **A new write must record itself**; nothing does it automatically (`recipes.md`).
+
 ## Known weaknesses
 
-See `known-issues.md`: KI-002 (no email verification), KI-004 (root DB user, empty password, shared server), KI-007 (no audit log of role and permission changes), KI-012 (no caching of users, roles and permissions).
+See `known-issues.md`: KI-002 (no email verification), KI-004 (root DB user, empty password, shared server), KI-012 (no caching of users, roles and permissions).

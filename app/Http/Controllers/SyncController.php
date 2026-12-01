@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AuditLog;
 use App\Models\User;
 use App\Models\SyncRun;
 use App\Support\MergePoint;
@@ -174,6 +175,11 @@ class SyncController extends Controller implements HasMiddleware
             return $this->errorResponse('This sync is already queued or running. Wait for it to finish.');
         }
 
+        AuditLog::record(
+            'Queued a sync',
+            implode(', ', array_map(fn (string $script) => $items[$script]['label'], $scripts)),
+            isset($validated['date']) ? ['date' => [null, $validated['date']]] : [],
+        );
 
         $gap = SyncRun::gapMinutes($scripts);
 
@@ -204,6 +210,8 @@ class SyncController extends Controller implements HasMiddleware
         }
 
         SyncRun::addLog($run->id, ($outcome === 'cancelled' ? 'Cancelled' : 'Stop requested').' by '.$request->user()->name, fromWorker: false);
+
+        AuditLog::record($outcome === 'cancelled' ? 'Cancelled a sync' : 'Stopped a sync', $item['label']);
 
         return $this->successResponse($outcome === 'cancelled'
             ? 'Run cancelled.'

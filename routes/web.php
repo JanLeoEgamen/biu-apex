@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AuditLogController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RoleController;
@@ -54,6 +55,9 @@ Route::middleware('auth')->group(function () {
     Route::get('/schedules', [ScheduleController::class, 'index'])->name('schedules.index');
     Route::put('/schedules', [ScheduleController::class, 'update'])->name('schedules.update');
     Route::get('/schedules/log', [ScheduleController::class, 'log'])->name('schedules.log');
+
+    // Read only: no route changes or deletes an entry.
+    Route::get('/audit-logs', [AuditLogController::class, 'index'])->name('audit-logs.index');
 
     Route::get('/system-configuration', [SystemConfigurationController::class, 'index'])->name('system-configuration.index');
     Route::put('/system-configuration', [SystemConfigurationController::class, 'update'])->name('system-configuration.update');

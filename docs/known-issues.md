@@ -13,7 +13,7 @@ Open gaps, each with an ID. Updated when: a gap is found or fixed. Move fixed it
 | KI-004 | Local MySQL (MariaDB 10.4) is shared with other projects and `.env` uses `root` with an empty password. | Acceptable for a laptop only. Use a dedicated DB user with a password anywhere else. |
 | KI-005 | No CI. The harness and tests only run locally. | Add a pipeline that runs `php scripts/harness.php`. |
 | KI-011 | No automated backups, and no deploy has happened, so `runbook.md` is a derived checklist, not a tested one. | Correct the runbook after the first real deploy; schedule `mysqldump` or the host's backups. |
-| KI-007 | No audit log of who changed which role, permission or user. | Role and permission changes are security-relevant; add an activity log before real data. |
+| KI-026 | The audit log is never pruned or exported, does not record refused requests, refused Google sign-ins or console changes, and is append-only by code, not by the database. Failed sign ins with made-up addresses can grow it. | Add a retention command when a period is agreed; the rest when someone needs it (`security.md`, "Audit log"). |
 | KI-008 | Users cannot be searched or filtered, and `GET /users` only paginates. | Add a `?search=` filter when the user count makes scrolling painful. |
 | KI-012 | No read caching. Cucina's `TableCache` / `AuthCache` / cached user provider are not ported: each request asks the database for the signed-in user's roles and permissions (Spatie caches the permission map in the `database` cache driver), and `AccessGuard` reads three small lookups once per request. | Cucina built that layer for a **remote** database (each query a network round trip). Not needed against a local MySQL; port it if the database moves off the machine and pages feel slow (`decisions.md` D-010). |
 | KI-013 | Compared with Cucina, the AJAX pages have no right-hand drawer (centered modals are used), no read-only "View" modal and no "are you sure" step before saving. | Deliberate to keep the pages lean. Add them per page if the owner wants the exact Cucina feel (`decisions.md` D-010, D-011). |
@@ -28,6 +28,7 @@ Open gaps, each with an ID. Updated when: a gap is found or fixed. Move fixed it
 
 | ID | Fixed | Note |
 |---|---|---|
+| KI-007 | 2026-12-01 | Audit log at `/audit-logs` (D-023). |
 | KI-010 | 2026-12-01 | The welcome page is themed and uses `layer-tile`. |
 | KI-019 | 2026-12-01 | An expired session reloads to the sign-in page instead of alerting. |
 | KI-020 | 2026-12-01 | A toast says when a run ends, while its sync page is open. |

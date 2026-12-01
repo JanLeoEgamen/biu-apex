@@ -138,6 +138,12 @@ Format: **what we chose**, **why**, **what it costs us**.
 - **Over:** moving the triggers into the app (it is not on an always-on server yet), or removing `/schedules`.
 - **Cost:** scheduled runs do not appear in the app's history, and a manual run can still overlap one (KI-017).
 
+## D-023 Audit log by explicit calls, not middleware (2026-12-01)
+
+- **Chose:** `AuditLog::record()` in each controller write, plus auth events. Role and permission names are compared before and after.
+- **Over:** Cucina's `AuditTrail` middleware, which covers every route by itself but does not diff pivot tables, so it would miss which permissions or roles changed (the gap KI-007 named). Also over a package (`spatie/laravel-activitylog`): it hooks Eloquent events, and these models write with the query builder.
+- **Cost:** a new write is not logged until someone adds the call. No export, no pruning, no record of refused requests.
+
 ## D-024 Retheme by redefining the accent colours (2026-12-01)
 
 The owner asked for a cooler, more futuristic colour theme. `indigo` and `violet` are redefined in `tailwind.config.js` (blue and cyan, one shade darker from 500 up for contrast) instead of renaming the classes in every view, controller and module. Cost: the class names no longer match the colours seen.

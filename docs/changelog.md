@@ -23,6 +23,8 @@ Updated when: every feature, fix, error resolved, or schema or permission change
 
 - change: sync pages are better balanced: single-run cards and **All farms** put the name on the left and the button on the right, with more room around the stacked card layers. Deploy: `npm run build`.
 - change: new colour theme across the app: electric blue to cyan in place of indigo to violet, soft background glows in light and dark, and visible edges on cards and the layers behind them (D-024). Deploy: `npm run build`.
+
+- feature: **Audit Log** (`GET /audit-logs`): who changed users, roles, permissions, system configuration, schedules and profiles, who queued or stopped syncs, and sign ins, outs and failures. New table `audit_logs`, new permission `view audit logs` (KI-007, D-023). Deploy: `php artisan migrate --force`, `php artisan db:seed --class=PermissionSeeder --force`, `npm run build`, `php artisan queue:restart`.
 - change: new welcome page (`GET /`) in place of Laravel's starter page: logo with animated data streams merging into it (CSS only, still for reduced motion), headline, **Log in** or **Go to dashboard**, three feature tiles and the theme toggle. Deploy: `npm run build`.
 - change: the signed-out pages (login, password reset and the rest of the guest layout) show the same data streams (`x-merge-streams`) flowing in behind the card. Deploy: `npm run build`.
 - fix: on those pages the theme toggle sat above the logo instead of top right; the component's `relative` beat the `absolute` passed to it.

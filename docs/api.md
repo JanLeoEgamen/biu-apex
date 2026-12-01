@@ -34,6 +34,12 @@ Auth column: **guest** = signed-out only, **auth** = signed in, **verified** = s
 | `PATCH /profile` | auth | `first_name`, `last_name`, `email`; changing email clears verification |
 | `DELETE /profile` | auth | `password` required; soft deletes your own account and drops its roles. Refused (error on bag `userDeletion`) if you hold the `Super Admin` role |
 
+## Audit log
+
+| Endpoint | Permission | Behaviour |
+|---|---|---|
+| `GET /audit-logs` | `view audit logs` | the page (HTML). With the AJAX header it is a **server-side** DataTables feed (paged, sorted and searched in SQL): `created_at` (`MERGEPOINT_TIMEZONE`), `actor`, `action`, `subject`, `details` (HTML, one line per changed field), `ip`. Searchable and sortable columns are limited to `id`, `actor`, `action`, `subject`, `ip`. Read only: no route changes or deletes an entry |
+
 ## System configuration
 
 | Endpoint | Permission | Behaviour |

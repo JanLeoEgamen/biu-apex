@@ -180,6 +180,14 @@ class User extends Authenticatable
             ->all();
     }
 
+    // What the audit log compares before and after a change. Never the password.
+    public static function auditSnapshot(int $userId): array
+    {
+        $user = DB::table(self::TABLE)->where('id', $userId)->first(['first_name', 'last_name', 'email']);
+
+        return (array) $user + ['roles' => self::rolesByUser()->get($userId, [])];
+    }
+
     /* -------- Writes -------- */
 
     // Create a user and return their id. The query builder does not go through the model's casts,

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AuditLog;
 use App\Models\Setting;
 use App\Support\MergePoint;
 use App\Support\ScheduledSyncs;
@@ -43,7 +44,8 @@ class SystemConfigurationController extends Controller implements HasMiddleware
 
         // An unticked box sends nothing, which means off.
         $values = ['name' => $validated['name'], ScheduledSyncs::SETTING => $request->boolean('scheduled_syncs') ? '1' : '0'];
-        $oldLogo = Setting::values()['logo'] ?? null;
+        $before = Setting::values();
+        $oldLogo = $before['logo'] ?? null;
 
         // Only when the form sends it: a request without the field must never switch live runs on.
         if ($request->has('test_mode')) {
@@ -58,6 +60,10 @@ class SystemConfigurationController extends Controller implements HasMiddleware
         }
 
         Setting::put($values);
+
+        if ($changes = AuditLog::diff($before, Setting::values())) {
+            AuditLog::record('Changed the system configuration', changes: $changes);
+        }
 
         if ($oldLogo && array_key_exists('logo', $values)) {
             Storage::disk('public')->delete($oldLogo);

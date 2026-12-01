@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AuditLog;
 use App\Models\SyncRun;
 use App\Models\SyncSchedule;
 use App\Models\User;
@@ -94,6 +95,8 @@ class ScheduleController extends Controller implements HasMiddleware
             return $this->errorResponse("These start $gap minutes apart and would run past midnight. Choose an earlier time.");
         }
 
+        $before = $this->describe($keys);
+
         DB::transaction(function () use ($request, $validated, $keys, $gap, $first) {
             foreach ($keys as $position => $key) {
                 SyncSchedule::saveFor(
@@ -106,6 +109,12 @@ class ScheduleController extends Controller implements HasMiddleware
             }
         });
 
+        AuditLog::record(
+            'Changed schedules',
+            implode(', ', array_map(fn (string $key) => $items[$key]['label'], $keys)),
+            AuditLog::diff($before, $this->describe($keys)),
+        );
+
         $one = count($keys) === 1;
         $what = $one ? 'Schedule' : count($keys).' schedules';
         $times = $gap ? ' Times: '.$first->format('H:i').' to '.$last->format('H:i').", $gap minutes apart." : '';
@@ -114,6 +123,23 @@ class ScheduleController extends Controller implements HasMiddleware
         return $this->successResponse(($request->boolean('enabled')
             ? "$what saved and turned on."
             : "$what saved, but ".($one ? 'it is OFF, so it' : 'they are OFF, so they').' will not run.').$times);
+    }
+
+    // Each item's schedule in words, keyed by label, for the audit log.
+    private function describe(array $keys): array
+    {
+        $items = SyncRun::items();
+        $schedules = SyncSchedule::getAll();
+        $described = [];
+
+        foreach ($keys as $key) {
+            if ($schedule = $schedules->get($key)) {
+                $days = array_map(fn (string $day) => self::DAYS[(int) $day], explode(',', $schedule->days));
+                $described[$items[$key]['label']] = ($schedule->enabled ? 'on' : 'off').', '.implode(' ', $days).' at '.$schedule->time;
+            }
+        }
+
+        return $described;
     }
 
     // One row per item, scheduled or not.
