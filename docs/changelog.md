@@ -4,6 +4,8 @@ Updated when: every feature, fix, error resolved, or schema or permission change
 
 ## [Unreleased]
 
+- error: SPLF **White** / **Brown** failed with `HTTP 500 ... Google Sheets API read failed ... Requested entity was not found` while the Apps Script worked. Root cause: `EPP_SPLF_GOOGLE_SHEET_ID` in `.env` was cut off (35 of 44 characters). Restored the full ID; no code change. Check the same key on any other machine, then `php artisan queue:restart`.
+
 - fix: a "DataTables warning: ... Invalid JSON response" popup while a sync changed status. Two history reloads overlapped (the 5 s timer and the live log poll), the newer one aborted the older, and DataTables 3 reports an abort as invalid JSON. `ui/table.js` now ignores status `0` for every table. Deploy: `npm run build`.
 
 - feature: opt-in `Server-Timing` header (`SERVER_TIMING=true`, ported from Cucina), in ms, for people with `view audit logs`; slow after-response work is logged.
