@@ -66,6 +66,9 @@ The Users and Roles features are **one view each, nothing else**: the table, the
 | `resources/views/schedules/index.blade.php` | `GET /schedules` (only while **Allow scheduled syncs** is on): warnings (scheduler not running, test mode), one row per sync item, the modal (on, days, time, and a sync checklist for **Schedule several**). Sidebar link under `view schedules` while the switch is on |
 | `resources/views/audit-logs/index.blade.php` | `GET /audit-logs` (sidebar **Audit Log**, `view audit logs`): when, who, action, on what, changes, IP. Read only |
 | `resources/views/system-configuration/index.blade.php` | system name, logo and the **Test mode** and **Allow scheduled syncs** switches (`<x-toggle>`; plain full-page form, not AJAX), at `GET /system-configuration` |
+| `resources/views/errors/minimal.blade.php` | the layout of every error page. It overrides Laravel's `errors::minimal`, so the built-in 401, 402, 403, 404, 419, 429, 500 and 503 pages use it. Standalone: no session, `auth()` or `csrf_token()`, and it works with the database down |
+| `resources/views/errors/4xx.blade.php` | any other 4xx status |
+| `resources/views/errors/5xx.blade.php` | any other 5xx status; never shows the exception message |
 
 ## Shared components (`resources/views/components/`)
 

@@ -28,6 +28,7 @@ Pest 4 on top of PHPUnit. Updated when: tests, helpers, the test command or the 
 - `tests/Feature/ScheduleTest.php`: schedule permissions and validation, the master switch, due / not due / late, one run per slot, owner losing permission, skipping an unfinished item, the scheduler warning. Every test blocks real outgoing requests (`tests/TestCase.php`).
 - `tests/Feature/AuditLogTest.php`: `view audit logs`, no write route, the role and user diffs (never the password), nothing for a refused request, sign in / out / failed, the feed escaping and a forged column name, and a failing log not blocking the change.
 - `tests/Feature/DashboardTest.php`: each dashboard block shows only with its permission.
+- `tests/Feature/ErrorPageTest.php`: the themed error page for an unmatched URL (saved name, no session) and for each 4xx / 5xx status; a server error never shows its message.
 - `tests/Feature/ProfileTest.php`: Breeze's, with account deletion now asserted as a **soft** delete.
 
 ## Helpers (in `tests/Pest.php`)

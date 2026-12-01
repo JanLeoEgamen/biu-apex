@@ -5,6 +5,8 @@ Updated when: every feature, fix, error resolved, or schema or permission change
 ## [Unreleased]
 
 
+- feature: error pages in the app's theme (light and dark, saved name and logo) with **Go back** and **Go home**, for every 4xx and 5xx status. Deploy: `npm run build`.
+
 - change: the default logo is a merge-point emblem (three nodes flowing into one core) instead of the app name's first letter. An uploaded logo still wins. Deploy: `npm run build`.
 
 - fix: in dark mode, hovering **Log out** or **Profile** in the account menu no longer turns the row white with unreadable text, and the menu casts a dark shadow instead of a bright glow.
