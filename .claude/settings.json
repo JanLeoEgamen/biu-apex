@@ -1,0 +1,15 @@
+{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "php scripts/harness.php --hook",
+            "timeout": 60
+          }
+        ]
+      }
+    ]
+  }
+}
