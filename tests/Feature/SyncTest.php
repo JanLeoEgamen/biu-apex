@@ -72,6 +72,20 @@ test('a permission runs only its own farm and colour, and a mixed request is ref
     Queue::assertPushed(RunSync::class, 1);
 });
 
+test('a colour a farm does not have is neither shown nor run', function () {
+    Queue::fake();
+    $this->actingAs(userWith('view syncs', 'run-white splf', 'run-brown splf'));
+
+    $this->get('/syncs')
+        ->assertSee('data-label="SPLF White"', false)
+        ->assertDontSee('data-label="SPLF Brown"', false);
+    run('splf-brown')->assertUnprocessable();
+
+    expect(SyncRun::items())->toHaveKeys(['mplf-brown', 'splf-white', 'vlf-white'])
+        ->not->toHaveKeys(['splf-brown', 'vlf-brown']);
+    Queue::assertNothingPushed();
+});
+
 test('a run permission without view syncs is not enough', function () {
     $this->actingAs(userWith('run-white mplf'));
 

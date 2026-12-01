@@ -20,6 +20,12 @@ return [
         'brown' => 'EPP_BROWN_DATASHEET',
     ],
 
+    // Farm => EPP colours it does not have for now: not shown, run or scheduled.
+    'missing_tabs' => [
+        'splf' => ['brown'],
+        'vlf' => ['brown'],
+    ],
+
     // Farm planning: one tab, and its own sheet per farm (the farms are the keys of `farms`).
     'planning_tab' => 'FARM_DATASHEET',
 

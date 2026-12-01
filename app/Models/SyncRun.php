@@ -39,6 +39,10 @@ class SyncRun
 
         foreach (array_keys(config('mergepoint.farms')) as $farm) {
             foreach (config('mergepoint.tabs') as $colour => $tab) {
+                if (in_array($colour, config("mergepoint.missing_tabs.$farm", []), true)) {
+                    continue;
+                }
+
                 $items["$farm-$colour"] = [
                     'label' => strtoupper($farm).' '.ucfirst($colour),
                     'permission' => "run-$colour $farm",
