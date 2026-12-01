@@ -31,6 +31,29 @@ const start = () => {
 
     /* ---- history --------------------------------------------------------- */
 
+    const all = { label: 'All', value: '' };
+    const filters = [
+        {
+            id: 'sync',
+            label: 'Sync',
+            options: [all, ...JSON.parse(tableElement.dataset.filterSyncs).map((name) => ({ label: name, value: name }))],
+            test: (row, value) => row.sync === value,
+        },
+        {
+            id: 'status',
+            label: 'Status',
+            options: [all, ...['Queued', 'Running', 'Stopping', 'Success', 'Failed', 'Test', 'Cancelled']
+                .map((name) => ({ label: name, value: name.toLowerCase() }))],
+            test: (row, value) => row.status === value,
+        },
+        {
+            id: 'trigger',
+            label: 'Started',
+            options: [all, { label: 'By hand', value: 'manual' }, { label: 'By schedule', value: 'scheduled' }],
+            test: (row, value) => Boolean(Number(row.scheduled)) === (value === 'scheduled'),
+        },
+    ];
+
     const table = makeTable(tableElement, {
         // The server already sends the newest run first.
         order: [],
@@ -45,7 +68,7 @@ const start = () => {
             { data: 'details' },
             { data: 'action', orderable: false, searchable: false, className: 'whitespace-nowrap text-right' },
         ],
-    });
+    }, filters);
 
     // Only the first draw animates: replaying the row fade on every refresh reads as flicker.
     const reload = () => {
@@ -168,6 +191,19 @@ const start = () => {
     const periodLabel = document.querySelector('#run-period');
     let shownState;
 
+    // A toast for each run that has ended since the last poll (none for what had ended on arrival).
+    const ENDED = { success: 'finished', test: 'finished (test mode, nothing sent)', failed: 'failed', cancelled: 'was cancelled' };
+    let ended;
+
+    const announce = (last) => {
+        const now = Object.values(last).filter((run) => ENDED[run.status]);
+
+        now.filter((run) => ended && !ended.has(run.id)).forEach((run) => {
+            showToast(run.label + ' ' + ENDED[run.status] + '.', ['success', 'test'].includes(run.status) ? 'success' : 'error');
+        });
+        ended = new Set([...(ended ?? []), ...now.map((run) => run.id)]);
+    };
+
     const paintCards = ({ busy: busyItems, last, period }) => {
         // The server refuses a request holding any busy item, so "Both" and "Run all" lock too.
         page.querySelectorAll('[data-run]').forEach((button) => {
@@ -179,7 +215,7 @@ const start = () => {
             const name = line.dataset.name ?? 'Last run';
 
             line.textContent = name + ': ' + (run ? [run.status, run.when, run.by].join(' · ') : 'never run');
-            line.className = (line.dataset.name ? '' : 'mt-3 ') + 'text-xs ' + (STATUS_TEXT[run?.status] ?? 'text-slate-500 dark:text-slate-400');
+            line.className = (line.dataset.name ? '' : 'mt-1 ') + 'text-xs ' + (STATUS_TEXT[run?.status] ?? 'text-slate-500 dark:text-slate-400');
         });
 
         if (periodLabel && period) {
@@ -187,6 +223,8 @@ const start = () => {
         }
 
         // A teammate's or a scheduled run: the history has no timer of its own running then.
+        announce(last);
+
         const state = JSON.stringify([busyItems, last]);
 
         if (shownState && state !== shownState) {
@@ -320,6 +358,7 @@ const start = () => {
             ...(date === null ? [] : [hidden('date', date)]),
         );
         subject.textContent = button.dataset.label + (date ? ' for ' + date : '');
+        document.querySelector('#run-note').textContent = button.dataset.note ?? '';
         showErrors(errors, []);
         emit('open-modal', 'run-modal');
     });

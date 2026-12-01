@@ -72,6 +72,20 @@ test('a permission runs only its own farm and colour, and a mixed request is ref
     Queue::assertPushed(RunSync::class, 1);
 });
 
+test('a colour a farm does not have is neither shown nor run', function () {
+    Queue::fake();
+    $this->actingAs(userWith('view syncs', 'run-white splf', 'run-brown splf'));
+
+    $this->get('/syncs')
+        ->assertSee('data-label="SPLF White"', false)
+        ->assertDontSee('data-label="SPLF Brown"', false);
+    run('splf-brown')->assertUnprocessable();
+
+    expect(SyncRun::items())->toHaveKeys(['mplf-brown', 'splf-white', 'vlf-white'])
+        ->not->toHaveKeys(['splf-brown', 'vlf-brown']);
+    Queue::assertNothingPushed();
+});
+
 test('a run permission without view syncs is not enough', function () {
     $this->actingAs(userWith('run-white mplf'));
 
@@ -199,7 +213,12 @@ test('the history names who ran what and escapes the message', function () {
     expect($row['sync'])->toBe('MPLF White')
         ->and($row['by'])->toBe(e($user->name)) // the feed escapes it
         ->and($row['details'])->not->toContain('<script>')
-        ->and($row['unfinished'])->toBeFalse();
+        ->and($row['unfinished'])->toBeFalse()
+        // What the history's filters test.
+        ->and($row['status'])->toBe('failed')
+        ->and((bool) $row['scheduled'])->toBeFalse();
+
+    $this->get('/syncs')->assertSee('data-filter-syncs="[&quot;MPLF White&quot;,&quot;MPLF Brown&quot;,', false);
 });
 
 test('the live log shows each step without the token, secret or sheet id', function () {
@@ -451,4 +470,45 @@ test('the page names the month it replaces, and the log feeds the cards', functi
         ->assertJsonPath('last.mplf-white.when', 'Dec 1 04:00');
     $this->getJson('/syncs/log?page=planning')->assertJsonPath('busy', []);
     $this->getJson('/syncs/log?run='.lastRun()->id)->assertJsonMissingPath('busy');
+});
+
+test('syncs of different farms start 3 minutes apart, one farm\'s together', function () {
+    Queue::fake();
+    $this->freezeTime();
+    $this->actingAs(userWith('view syncs', 'run-white mplf', 'run-brown mplf', 'run-white clf', 'run-white rmf', 'run-brown rmf'));
+
+    // The EPP page has an All farms card too.
+    $this->get('/syncs')->assertSee('Run all')->assertSee('the last one 12 minutes from now');
+
+    run('rmf-white', 'rmf-brown')->assertOk();
+    run('mplf-white', 'mplf-brown', 'clf-white')->assertOk();
+
+    $delays = Queue::pushed(RunSync::class)->map(fn (RunSync $job) => (int) round(now()->diffInSeconds($job->delay) / 60))->values()->all();
+
+    expect($delays)->toBe([0, 0, 0, 3, 6])
+        ->and(lastRun()->log)->toContain('starts at about');
+});
+
+test('a dead run is closed by the page itself, which names it for the finished notice', function () {
+    Queue::fake();
+    $this->actingAs(userWith('view syncs', 'run-white mplf'));
+    run('mplf-white')->assertOk();
+    SyncRun::markRunning(lastRun()->id);
+
+    $this->travel(10)->minutes();
+    $this->getJson('/syncs/log')->assertJsonPath('last.mplf-white.status', 'running');
+
+    $this->travel(2)->minutes();
+    $this->getJson('/syncs/log')
+        ->assertJsonPath('last.mplf-white.status', 'cancelled')
+        ->assertJsonPath('last.mplf-white.label', 'MPLF White')
+        ->assertJsonPath('busy', []);
+
+    expect(lastRun()->message)->toContain('stopped responding');
+    run('mplf-white')->assertOk();
+});
+
+test('every daily job is spaced, the two MPLF ones too, but not one farm\'s White and Brown', function () {
+    expect(SyncRun::gapMinutes(['mplf-h1-10-daily', 'mplf-h11-20-daily']))->toBe(3)
+        ->and(SyncRun::gapMinutes(['mplf-white', 'mplf-brown', 'mplf-planning']))->toBe(0);
 });

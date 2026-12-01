@@ -21,6 +21,7 @@ class Role extends SpatieRole
         'view roles', 'create roles', 'edit roles', 'delete roles',
         'view users', 'create users', 'edit users', 'delete users',
         'view system configuration', 'edit system configuration',
+        'view audit logs',
         'view syncs', 'run reporting summaries', 'run egg purchase', 'run dtr sts',
         'view schedules', 'edit schedules',
         'run-white mplf', 'run-brown mplf', 'run-white clf', 'run-brown clf',
@@ -36,7 +37,7 @@ class Role extends SpatieRole
     // (`run-daily`, one row per farm) or by the resource. The sections after Syncs match the sidebar
     // pages. Only the picker's layout; nothing is checked against it. Anything unlisted is under "Other".
     public const PERMISSION_SECTIONS = [
-        'Administration' => ['roles', 'users', 'system configuration'],
+        'Administration' => ['roles', 'users', 'system configuration', 'audit logs'],
         'Syncs' => ['syncs', 'schedules'],
         'EPP Sync' => ['run-white', 'run-brown', 'egg purchase'],
         'Farm Planning' => ['run-planning'],
@@ -244,6 +245,15 @@ class Role extends SpatieRole
             ->get(['id', 'name'])
             ->map(fn (object $role) => ['id' => (int) $role->id, 'name' => $role->name])
             ->all();
+    }
+
+    // What the audit log compares before and after a change.
+    public static function auditSnapshot(int $roleId): array
+    {
+        return [
+            'name' => DB::table(self::TABLE)->where('id', $roleId)->value('name'),
+            'permissions' => array_values(array_intersect_key(self::permissionNamesById(), array_flip(self::permissionIds($roleId)))),
+        ];
     }
 
     /* -------- Writes -------- */

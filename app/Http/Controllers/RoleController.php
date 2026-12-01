@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AuditLog;
 use App\Models\Role;
 use App\Support\AccessGuard;
 use Closure;
@@ -116,7 +117,8 @@ class RoleController extends Controller implements HasMiddleware
     {
         $validated = $this->validateRole($request);
 
-        Role::createRole($validated, $validated['permissions']);
+        $roleId = Role::createRole($validated, $validated['permissions']);
+        AuditLog::record('Created a role', $validated['name'], AuditLog::diff([], Role::auditSnapshot($roleId)));
 
         return $this->successResponse('Role created successfully.');
     }
@@ -139,7 +141,10 @@ class RoleController extends Controller implements HasMiddleware
 
         $validated = $this->validateRole($request);
 
+        $before = Role::auditSnapshot((int) $id);
+
         Role::updateRole((int) $id, $validated, $validated['permissions']);
+        AuditLog::record('Edited a role', $before['name'], AuditLog::diff($before, Role::auditSnapshot((int) $id)));
 
         return $this->successResponse('Role updated successfully.');
     }
@@ -164,7 +169,10 @@ class RoleController extends Controller implements HasMiddleware
             return $this->errorResponse('Cannot delete this role because it is still assigned to users.', 422);
         }
 
+        $before = Role::auditSnapshot((int) $id);
+
         Role::deleteRole((int) $id);
+        AuditLog::record('Deleted a role', $before['name'], AuditLog::diff(['permissions' => $before['permissions']], []));
 
         return $this->successResponse('Role deleted successfully.');
     }

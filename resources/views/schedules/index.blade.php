@@ -9,9 +9,6 @@
     <div id="schedules-page" class="mx-auto max-w-7xl space-y-6 px-6 pb-12 pt-2 lg:px-8">
         @php($warning = 'rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-700 dark:bg-amber-900/30 dark:text-amber-200')
 
-        @unless ($allowed)
-            <div class="{{ $warning }}">{{ __('Scheduled syncs are switched off in System Configuration, so nothing below will run.') }}</div>
-        @endunless
         {{-- Always drawn, shown or hidden by the module as the scheduler stops and starts. --}}
         <div id="scheduler-down" data-alive="{{ (int) $schedulerAlive }}" @class([$warning, 'hidden' => $schedulerAlive])>
             {{ __('The scheduler is not running on the server, so nothing below will run.') }}
@@ -21,6 +18,11 @@
         @endif
 
         <div class="layer-card p-4 sm:p-6">
+            @if (auth()->user()->can('edit schedules') && $schedulable)
+                <div class="mb-3 flex justify-end">
+                    <button type="button" id="schedule-many" class="btn-primary" data-name="{{ __('several syncs') }}">{{ __('Schedule several') }}</button>
+                </div>
+            @endif
             <table id="schedules-table" data-endpoint="{{ route('schedules.index') }}" class="w-full">
                 <thead>
                     <tr>
@@ -50,9 +52,21 @@
         <form id="schedule-form" method="POST" action="{{ route('schedules.update') }}" class="p-6" novalidate>
             @csrf
             @method('PUT')
-            <input type="hidden" name="item">
-
             <h3 class="text-xl font-bold text-slate-800 dark:text-white">{{ __('Schedule') }}: <span id="schedule-subject"></span></h3>
+
+            {{-- Hidden when editing one row: only that row's box is then ticked. --}}
+            <fieldset id="schedule-items" class="mt-5 hidden">
+                <legend class="text-sm font-medium text-slate-700 dark:text-slate-300">{{ __('Syncs') }}</legend>
+                <div class="mt-2 grid max-h-48 grid-cols-2 gap-2 overflow-y-auto rounded-2xl border border-slate-200 p-3 dark:border-slate-600">
+                    @foreach ($schedulable as $key => $item)
+                        <label class="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
+                            <input type="checkbox" name="items[]" value="{{ $key }}" class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-300">
+                            {{ $item['label'] }}
+                        </label>
+                    @endforeach
+                </div>
+                <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">{{ __('This replaces any schedule these already have. With more than one farm or daily job, they start 3 minutes apart from the time below, in list order.') }}</p>
+            </fieldset>
 
             <label class="mt-5 flex items-center gap-2 text-sm font-medium text-slate-700 dark:text-slate-300">
                 <input type="checkbox" name="enabled" value="1" class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-300">

@@ -23,6 +23,29 @@ const start = () => {
     const subject = document.querySelector('#schedule-subject');
     const saveButton = document.querySelector('#schedule-save');
 
+    const all = { label: 'All', value: '' };
+    const filters = [
+        {
+            id: 'page',
+            label: 'Type',
+            options: [all, { label: 'EPP Sync', value: 'epp' }, { label: 'Farm Planning', value: 'planning' },
+                { label: 'Daily Farm', value: 'daily' }, { label: 'Data Updates', value: 'updates' }],
+            test: (row, value) => row.page === value,
+        },
+        {
+            id: 'state',
+            label: 'Schedule',
+            options: [all, { label: 'On', value: 'on' }, { label: 'Off', value: 'off' }],
+            test: (row, value) => row.on === (value === 'on'),
+        },
+        {
+            id: 'day',
+            label: 'Day',
+            options: [all, ...['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((day) => ({ label: day, value: day }))],
+            test: (row, value) => row.days.includes(value),
+        },
+    ];
+
     const table = makeTable(tableElement, {
         // The server's order is the catalogue order (farm, then White and Brown).
         order: [],
@@ -36,7 +59,7 @@ const start = () => {
             { data: 'by', className: 'hidden sm:table-cell' },
             { data: 'action', orderable: false, searchable: false, className: 'whitespace-nowrap text-right' },
         ],
-    });
+    }, filters);
 
     /* ---- scheduler log --------------------------------------------------- */
 
@@ -75,6 +98,22 @@ const start = () => {
 
     /* ---- editing --------------------------------------------------------- */
 
+    // One row (`item` set) or several (`item` null, ticked from the list).
+    const openForm = ({ name, item = null, enabled = true, days = [], time = '12:00' }) => {
+        form.reset();
+        showErrors(errors, []);
+        confirmInline(form, false);
+
+        form.querySelector('#schedule-items').classList.toggle('hidden', item !== null);
+        form.querySelectorAll('input[name="items[]"]').forEach((box) => { box.checked = box.value === item; });
+        form.elements.enabled.checked = enabled;
+        form.elements.time.value = time;
+        form.querySelectorAll('input[name="days[]"]').forEach((box) => { box.checked = days.includes(Number(box.value)); });
+        subject.textContent = name;
+
+        emit('open-modal', 'schedule-modal');
+    };
+
     tableElement.addEventListener('click', (event) => {
         const button = event.target.closest('[data-row-action]');
 
@@ -82,21 +121,12 @@ const start = () => {
             return;
         }
 
-        form.reset();
-        showErrors(errors, []);
-        confirmInline(form, false);
+        const { name, item, enabled, days, time } = button.dataset;
 
-        const days = JSON.parse(button.dataset.days).map(Number);
-
-        // Not form.elements.item: that is the collection's own item() method, not this field.
-        form.querySelector('input[name="item"]').value = button.dataset.item;
-        form.elements.enabled.checked = button.dataset.enabled === '1';
-        form.elements.time.value = button.dataset.time;
-        form.querySelectorAll('input[name="days[]"]').forEach((box) => { box.checked = days.includes(Number(box.value)); });
-        subject.textContent = button.dataset.name;
-
-        emit('open-modal', 'schedule-modal');
+        openForm({ name, item, time, enabled: enabled === '1', days: JSON.parse(days).map(Number) });
     });
+
+    document.querySelector('#schedule-many')?.addEventListener('click', (event) => openForm({ name: event.currentTarget.dataset.name }));
 
     let saving = false;
 

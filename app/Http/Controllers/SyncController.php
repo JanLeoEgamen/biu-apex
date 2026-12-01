@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AuditLog;
 use App\Models\User;
 use App\Models\SyncRun;
 use App\Support\MergePoint;
@@ -79,6 +80,10 @@ class SyncController extends Controller implements HasMiddleware
             'yesterday' => $today->copy()->subDay()->toDateString(),
             'testMode' => MergePoint::testMode(),
             'period' => self::period($page),
+            // The history's Sync filter: every item of the page, since the history shows them all.
+            'syncNames' => array_values(array_column(
+                array_filter(SyncRun::items(), fn (array $item) => $item['page'] === $page), 'label',
+            )),
         ]);
     }
 
@@ -92,13 +97,15 @@ class SyncController extends Controller implements HasMiddleware
     // (so a page left open over a month end does not name the old one).
     private function cardStatus(string $page): array
     {
-        $items = array_keys(array_filter(SyncRun::items(), fn (array $item) => $item['page'] === $page));
+        $onPage = array_filter(SyncRun::items(), fn (array $item) => $item['page'] === $page);
+        $items = array_keys($onPage);
 
         return [
             'period' => self::period($page),
             'busy' => array_values(SyncRun::unfinishedAmong($items)),
             'last' => SyncRun::latestPerItem($items)->map(fn (object $run) => [
                 'id' => (int) $run->id,
+                'label' => $onPage[$run->item]['label'],
                 'status' => $run->status,
                 'when' => Carbon::parse($run->created_at)->setTimezone(config('mergepoint.timezone'))->format('M j H:i'),
                 'by' => (User::fullName($run->first_name, $run->last_name) ?: $run->email).($run->scheduled ? ' (scheduled)' : ''),
@@ -168,7 +175,17 @@ class SyncController extends Controller implements HasMiddleware
             return $this->errorResponse('This sync is already queued or running. Wait for it to finish.');
         }
 
-        return $this->successResponse('Sync queued. Follow it in the history below.');
+        AuditLog::record(
+            'Queued a sync',
+            implode(', ', array_map(fn (string $script) => $items[$script]['label'], $scripts)),
+            isset($validated['date']) ? ['date' => [null, $validated['date']]] : [],
+        );
+
+        $gap = SyncRun::gapMinutes($scripts);
+
+        return $this->successResponse($gap
+            ? "Syncs queued, starting $gap minutes apart. Follow them in the history below."
+            : 'Sync queued. Follow it in the history below.');
     }
 
     // Cancel a waiting run, or ask a running one to stop. Whoever may run the item may stop it.
@@ -193,6 +210,8 @@ class SyncController extends Controller implements HasMiddleware
         }
 
         SyncRun::addLog($run->id, ($outcome === 'cancelled' ? 'Cancelled' : 'Stop requested').' by '.$request->user()->name, fromWorker: false);
+
+        AuditLog::record($outcome === 'cancelled' ? 'Cancelled a sync' : 'Stopped a sync', $item['label']);
 
         return $this->successResponse($outcome === 'cancelled'
             ? 'Run cancelled.'
@@ -230,7 +249,7 @@ class SyncController extends Controller implements HasMiddleware
             })
             // The page keeps refreshing while any row says so.
             ->addColumn('unfinished', fn (object $run) => in_array($run->status, SyncRun::UNFINISHED, true))
-            ->only(['queued', 'sync', 'by', 'period', 'state', 'details', 'unfinished', 'action'])
+            ->only(['queued', 'sync', 'by', 'period', 'state', 'details', 'unfinished', 'action', 'status', 'scheduled'])
             // Only these two are built here; every other column is escaped by DataTables.
             ->rawColumns(['state', 'action'])
             ->toJson();

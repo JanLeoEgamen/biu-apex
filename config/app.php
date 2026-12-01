@@ -123,4 +123,8 @@ return [
         'store' => env('APP_MAINTENANCE_STORE', 'database'),
     ],
 
+    // Adds a Server-Timing header (PHP time, database time and query count, in ms) for people who can
+    // view the audit log, and logs slow after-response work. For finding out why a request is slow.
+    'server_timing' => (bool) env('SERVER_TIMING', false),
+
 ];

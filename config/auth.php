@@ -63,7 +63,7 @@ return [
 
     'providers' => [
         'users' => [
-            'driver' => 'eloquent',
+            'driver' => 'cached-eloquent',
             'model' => env('AUTH_MODEL', User::class),
         ],
 
@@ -113,5 +113,9 @@ return [
     */
 
     'password_timeout' => env('AUTH_PASSWORD_TIMEOUT', 10800),
+
+    // Seconds the signed-in user, roles and permissions may be served from the cache (see
+    // App\Auth\CachedUserProvider). 0 turns it off.
+    'cache_ttl' => (int) env('AUTH_CACHE_TTL', 300),
 
 ];

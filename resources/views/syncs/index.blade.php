@@ -14,144 +14,167 @@
         <p class="mt-1 text-sm text-slate-500">{{ $subtitle }}</p>
     </x-slot>
 
-    <div id="syncs-page" class="mx-auto max-w-7xl space-y-6 px-6 pb-12 pt-2 lg:px-8">
+    <div id="syncs-page" class="mx-auto max-w-7xl space-y-6 px-6 pb-12 pt-6 lg:px-8">
         @if ($testMode)
             <div class="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-700 dark:bg-amber-900/30 dark:text-amber-200">
                 {{ __('Test mode is on: runs are recorded but nothing is sent to MergePoint.') }}
             </div>
         @endif
 
-        @if ($farms->isEmpty() && $cards->isEmpty() &&! $canRefresh && ! $canBuyEggs && ! $canUpdateDtr)
-            <div class="layer-card p-6 text-sm text-slate-500">{{ __('You have not been given any sync to run yet. Ask an administrator.') }}</div>
-        @else
-            <div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-                @foreach ($farms as $farm => $items)
-                    <section class="layer-card p-5">
-                        <h3 class="text-lg font-bold text-slate-800 dark:text-slate-100">{{ strtoupper($farm) }}</h3>
-                        <div class="mt-4 flex flex-wrap gap-2">
-                            @foreach ($items as $key => $item)
-                                <button type="button" class="btn-ghost" data-run="{{ json_encode([$key]) }}" data-label="{{ $item['label'] }}">
-                                    {{ \Illuminate\Support\Str::after($item['label'], ' ') }}
+        {{-- Wide screens: what you can run on the left, what happened on the right. --}}
+        <div class="grid gap-5 xl:grid-cols-[22rem_minmax(0,1fr)] xl:items-start">
+            <div class="space-y-5">
+                @if ($farms->isEmpty() && $cards->isEmpty() &&! $canRefresh && ! $canBuyEggs && ! $canUpdateDtr)
+                    <div class="layer-card p-5 text-sm text-slate-500">{{ __('You have not been given any sync to run yet. Ask an administrator.') }}</div>
+                @endif
+
+                @php($hasAll = $farms->count() > 1 || $cards->count() > 1)
+                @if ($hasAll || $canBuyEggs || $canUpdateDtr || $canRefresh)
+                    <div class="layer-card divide-y divide-slate-100 px-4 py-1 dark:divide-slate-700">
+                        @if ($hasAll)
+                            @php($all = $farms->collapse()->merge($cards))
+                            @php($gap = \App\Models\SyncRun::gapMinutes($all->keys()->all()))
+                            <section class="flex items-center justify-between gap-3 py-3">
+                                <div>
+                                    <h3 class="text-sm font-bold text-slate-800 dark:text-slate-100">{{ __('All farms') }}</h3>
+                                    <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">{{ __(':count syncs', ['count' => $all->count()]) }}</p>
+                                </div>
+                                <button type="button" class="btn-primary shrink-0" data-run="{{ json_encode($all->keys()) }}" data-label="{{ $all->pluck('label')->join(', ') }}"
+                                    data-note="{{ $gap ? __('They start :gap minutes apart, the last one :total minutes from now.', ['gap' => $gap, 'total' => $gap * ($all->count() - 1)]) : '' }}">
+                                    {{ __('Run all') }}
                                 </button>
-                            @endforeach
-                            @if ($items->count() > 1)
-                                <button type="button" class="btn-primary" data-run="{{ json_encode($items->keys()) }}" data-label="{{ $items->pluck('label')->join(', ') }}">
-                                    {{ __('Both') }}
+                            </section>
+                        @endif
+
+                        @if ($canBuyEggs)
+                            <section class="flex items-center justify-between gap-3 py-3">
+                                <div class="min-w-0">
+                                    <h3 class="text-sm font-bold text-slate-800 dark:text-slate-100">{{ __('Egg purchase') }}</h3>
+                                    <p data-last="{{ \App\Models\SyncRun::EGG_PURCHASE }}" class="mt-1 text-xs"></p>
+                                </div>
+                                <button type="button" class="btn-primary shrink-0" data-run="{{ json_encode([\App\Models\SyncRun::EGG_PURCHASE]) }}" data-label="{{ __('Egg purchase') }}">
+                                    {{ __('Sync') }}
                                 </button>
-                            @endif
-                        </div>
-                        {{-- Filled by the module from the log feed. --}}
-                        <div class="mt-3 space-y-1">
-                            @foreach ($items as $key => $item)
-                                <p data-last="{{ $key }}" data-name="{{ \Illuminate\Support\Str::after($item['label'], ' ') }}" class="text-xs"></p>
-                            @endforeach
-                        </div>
-                    </section>
-                @endforeach
+                            </section>
+                        @endif
 
-                @foreach ($cards as $key => $item)
-                    <section class="layer-card p-5">
-                        <h3 class="text-lg font-bold text-slate-800 dark:text-slate-100">{{ \Illuminate\Support\Str::beforeLast($item['label'], ' ') }}</h3>
-                        <div class="mt-4">
-                            <button type="button" class="btn-primary" data-run="{{ json_encode([$key]) }}" data-label="{{ $item['label'] }}">
-                                {{ __('Run') }}
-                            </button>
-                        </div>
-                        <p data-last="{{ $key }}" class="mt-3 text-xs"></p>
-                    </section>
-                @endforeach
+                        @if ($canUpdateDtr)
+                            <section class="py-3">
+                                <h3 class="text-sm font-bold text-slate-800 dark:text-slate-100">{{ __('DTR STS') }}</h3>
+                                <div class="mt-2 flex items-center justify-between gap-2">
+                                    <x-text-input type="date" id="dtr-date" :value="$yesterday" :max="$today" aria-label="{{ __('DTR STS date') }}" class="text-sm dark:[color-scheme:dark]" />
+                                    <button type="button" class="btn-primary shrink-0" data-run="{{ json_encode([\App\Models\SyncRun::DTR_STS]) }}" data-label="{{ __('DTR STS update') }}" data-date-from="#dtr-date">
+                                        {{ __('Run') }}
+                                    </button>
+                                </div>
+                                <p data-last="{{ \App\Models\SyncRun::DTR_STS }}" class="mt-1 text-xs"></p>
+                            </section>
+                        @endif
 
-                @if ($cards->count() > 1)
-                    <section class="layer-card p-5">
-                        <h3 class="text-lg font-bold text-slate-800 dark:text-slate-100">{{ __('All farms') }}</h3>
-                        <div class="mt-4">
-                            <button type="button" class="btn-primary" data-run="{{ json_encode($cards->keys()) }}" data-label="{{ $cards->pluck('label')->join(', ') }}">
-                                {{ __('Run all') }}
-                            </button>
-                        </div>
-                    </section>
+                        @if ($canRefresh)
+                            <section class="flex items-center justify-between gap-3 py-3">
+                                <div class="min-w-0">
+                                    <h3 class="text-sm font-bold text-slate-800 dark:text-slate-100">{{ __('Reporting summaries') }}</h3>
+                                    <p data-last="{{ \App\Models\SyncRun::REFRESH }}" class="mt-1 text-xs"></p>
+                                </div>
+                                <button type="button" class="btn-primary shrink-0" data-run="{{ json_encode([\App\Models\SyncRun::REFRESH]) }}" data-label="{{ __('Refresh reporting summaries') }}">
+                                    {{ __('Refresh') }}
+                                </button>
+                            </section>
+                        @endif
+                    </div>
                 @endif
 
-                @if ($canBuyEggs)
-                    <section class="layer-card p-5">
-                        <h3 class="text-lg font-bold text-slate-800 dark:text-slate-100">{{ __('Egg purchase') }}</h3>
-                        <div class="mt-4">
-                            <button type="button" class="btn-primary" data-run="{{ json_encode([\App\Models\SyncRun::EGG_PURCHASE]) }}" data-label="{{ __('Egg purchase') }}">
-                                {{ __('Sync') }}
-                            </button>
-                        </div>
-                        <p data-last="{{ \App\Models\SyncRun::EGG_PURCHASE }}" class="mt-3 text-xs"></p>
-                    </section>
-                @endif
+                @if ($farms->isNotEmpty() || $cards->isNotEmpty())
+                    <div class="layer-card divide-y divide-slate-100 px-4 py-1 dark:divide-slate-700">
+                        @foreach ($farms as $farm => $items)
+                            <section class="py-3">
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <h3 class="text-sm font-bold text-slate-800 dark:text-slate-100">{{ strtoupper($farm) }}</h3>
+                                    <div class="flex flex-wrap gap-1.5">
+                                        @foreach ($items as $key => $item)
+                                            <button type="button" class="btn-ghost px-2.5 py-1.5" data-run="{{ json_encode([$key]) }}" data-label="{{ $item['label'] }}">
+                                                {{ \Illuminate\Support\Str::after($item['label'], ' ') }}
+                                            </button>
+                                        @endforeach
+                                        @if ($items->count() > 1)
+                                            <button type="button" class="btn-primary px-2.5 py-1.5" data-run="{{ json_encode($items->keys()) }}" data-label="{{ $items->pluck('label')->join(', ') }}">
+                                                {{ __('Both') }}
+                                            </button>
+                                        @endif
+                                    </div>
+                                </div>
+                                {{-- Filled by the module from the log feed. --}}
+                                <div class="mt-1">
+                                    @foreach ($items as $key => $item)
+                                        <p data-last="{{ $key }}" data-name="{{ \Illuminate\Support\Str::after($item['label'], ' ') }}" class="text-xs"></p>
+                                    @endforeach
+                                </div>
+                            </section>
+                        @endforeach
 
-                @if ($canUpdateDtr)
-                    <section class="layer-card p-5">
-                        <h3 class="text-lg font-bold text-slate-800 dark:text-slate-100">{{ __('DTR STS') }}</h3>
-                        <div class="mt-4 flex flex-wrap items-center gap-2">
-                            <x-text-input type="date" id="dtr-date" :value="$yesterday" :max="$today" aria-label="{{ __('DTR STS date') }}" class="text-sm dark:[color-scheme:dark]" />
-                            <button type="button" class="btn-primary" data-run="{{ json_encode([\App\Models\SyncRun::DTR_STS]) }}" data-label="{{ __('DTR STS update') }}" data-date-from="#dtr-date">
-                                {{ __('Run') }}
-                            </button>
-                        </div>
-                        <p data-last="{{ \App\Models\SyncRun::DTR_STS }}" class="mt-3 text-xs"></p>
-                    </section>
-                @endif
-
-                @if ($canRefresh)
-                    <section class="layer-card p-5">
-                        <h3 class="text-lg font-bold text-slate-800 dark:text-slate-100">{{ __('Reporting summaries') }}</h3>
-                        <div class="mt-4">
-                            <button type="button" class="btn-primary" data-run="{{ json_encode([\App\Models\SyncRun::REFRESH]) }}" data-label="{{ __('Refresh reporting summaries') }}">
-                                {{ __('Refresh') }}
-                            </button>
-                        </div>
-                        <p data-last="{{ \App\Models\SyncRun::REFRESH }}" class="mt-3 text-xs"></p>
-                    </section>
+                        @foreach ($cards as $key => $item)
+                            <section class="flex items-center justify-between gap-3 py-3">
+                                <div class="min-w-0">
+                                    <h3 class="text-sm font-bold text-slate-800 dark:text-slate-100">{{ \Illuminate\Support\Str::beforeLast($item['label'], ' ') }}</h3>
+                                    <p data-last="{{ $key }}" class="mt-1 text-xs"></p>
+                                </div>
+                                <button type="button" class="btn-primary shrink-0 px-3 py-1.5" data-run="{{ json_encode([$key]) }}" data-label="{{ $item['label'] }}">
+                                    {{ __('Run') }}
+                                </button>
+                            </section>
+                        @endforeach
+                    </div>
                 @endif
             </div>
-        @endif
 
-        <div class="layer-card p-4 sm:p-6">
-            <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
-                <h3 class="text-lg font-bold text-slate-800 dark:text-slate-100">{{ __('Live log') }}</h3>
-                <div id="log-view" class="pill-group" role="group" aria-label="{{ __('Log view') }}">
-                    <span>{{ __('View') }}</span>
-                    <button type="button" data-value="text">{{ __('Text') }}</button>
-                    <button type="button" data-value="table">{{ __('Table') }}</button>
+            <div class="min-w-0 space-y-5">
+            <div class="layer-card p-4 sm:p-6">
+                <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
+                    <h3 class="text-lg font-bold text-slate-800 dark:text-slate-100">{{ __('Live log') }}</h3>
+                    <div id="log-view" class="pill-group" role="group" aria-label="{{ __('Log view') }}">
+                        <span>{{ __('View') }}</span>
+                        <button type="button" data-value="text">{{ __('Text') }}</button>
+                        <button type="button" data-value="table">{{ __('Table') }}</button>
+                    </div>
+                </div>
+                <pre id="sync-log" data-endpoint="{{ route('syncs.log', ['page' => $page]) }}" data-empty="{{ __('No runs yet.') }}" tabindex="0" aria-label="{{ __('Live log') }}"
+                     class="h-72 overflow-auto whitespace-pre-wrap rounded-2xl bg-slate-900 p-4 font-mono text-xs leading-relaxed text-slate-200"></pre>
+                <div id="sync-log-table" tabindex="0" class="hidden h-72 overflow-auto rounded-2xl border border-slate-100 dark:border-slate-700">
+                    <table class="w-full text-left text-xs">
+                        <thead class="sticky top-0 bg-slate-50 uppercase tracking-wider text-slate-500 dark:bg-slate-900">
+                            <tr>
+                                @foreach (['Time', 'Sync', 'By', 'Status', 'Message'] as $column)
+                                    <th scope="col" class="px-3 py-2 font-semibold">{{ __($column) }}</th>
+                                @endforeach
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100 text-slate-600 dark:divide-slate-700 dark:text-slate-300"></tbody>
+                    </table>
                 </div>
             </div>
-            <pre id="sync-log" data-endpoint="{{ route('syncs.log', ['page' => $page]) }}" data-empty="{{ __('No runs yet.') }}" tabindex="0" aria-label="{{ __('Live log') }}"
-                 class="h-72 overflow-auto whitespace-pre-wrap rounded-2xl bg-slate-900 p-4 font-mono text-xs leading-relaxed text-slate-200"></pre>
-            <div id="sync-log-table" tabindex="0" class="hidden h-72 overflow-auto rounded-2xl border border-slate-100 dark:border-slate-700">
-                <table class="w-full text-left text-xs">
-                    <thead class="sticky top-0 bg-slate-50 uppercase tracking-wider text-slate-500 dark:bg-slate-900">
+
+            <div class="layer-card p-4 sm:p-6 [&_.dt-layout-table]:overflow-x-auto [&_.dt-layout-table]:overflow-y-hidden">
+                <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
+                    <h3 class="text-lg font-bold text-slate-800 dark:text-slate-100">{{ __('History') }}</h3>
+                    <div id="syncs-table-view"></div>
+                </div>
+                <table id="syncs-table" data-view-slot="#syncs-table-view" data-endpoint="{{ route(['epp' => 'syncs.index', 'planning' => 'syncs.farm-planning', 'daily' => 'syncs.daily-farm','updates' => 'syncs.data-updates'][$page]) }}" data-filter-syncs="{{ json_encode($syncNames) }}" class="w-full">
+                    <thead>
                         <tr>
-                            @foreach (['Time', 'Sync', 'By', 'Status', 'Message'] as $column)
-                                <th scope="col" class="px-3 py-2 font-semibold">{{ __($column) }}</th>
-                            @endforeach
+                            <th scope="col">{{ __('Sync') }}</th>
+                            <th scope="col">{{ __('Status') }}</th>
+                            <th scope="col" class="hidden sm:table-cell">{{ __('Period') }}</th>
+                            <th scope="col" class="hidden sm:table-cell">{{ __('By') }}</th>
+                            <th scope="col" class="hidden sm:table-cell">{{ __('When') }}</th>
+                            <th scope="col">{{ __('Details') }}</th>
+                            <th scope="col" class="text-right">{{ __('Actions') }}</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-slate-100 text-slate-600 dark:divide-slate-700 dark:text-slate-300"></tbody>
+                    <tbody></tbody>
                 </table>
             </div>
-        </div>
-
-        <div class="layer-card p-4 sm:p-6">
-            <h3 class="mb-3 text-lg font-bold text-slate-800 dark:text-slate-100">{{ __('History') }}</h3>
-            <table id="syncs-table" data-endpoint="{{ route(['epp' => 'syncs.index', 'planning' => 'syncs.farm-planning', 'daily' => 'syncs.daily-farm','updates' => 'syncs.data-updates'][$page]) }}" class="w-full">
-                <thead>
-                    <tr>
-                        <th scope="col">{{ __('Sync') }}</th>
-                        <th scope="col">{{ __('Status') }}</th>
-                        <th scope="col" class="hidden sm:table-cell">{{ __('Period') }}</th>
-                        <th scope="col" class="hidden sm:table-cell">{{ __('By') }}</th>
-                        <th scope="col" class="hidden sm:table-cell">{{ __('When') }}</th>
-                        <th scope="col">{{ __('Details') }}</th>
-                        <th scope="col" class="text-right">{{ __('Actions') }}</th>
-                    </tr>
-                </thead>
-                <tbody></tbody>
-            </table>
+            </div>
         </div>
     </div>
 
@@ -186,6 +209,8 @@
                     {{ __('This changes the live farm data.') }}
                 @endif
             </p>
+
+            <p id="run-note" class="mt-1 text-sm text-slate-500 dark:text-slate-300"></p>
 
             <div id="run-errors" class="form-errors mt-4 hidden"></div>
 

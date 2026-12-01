@@ -12,7 +12,11 @@ Nothing has been deployed yet, so the deploy section is a checklist derived from
 | `APP_DEBUG` | `true` | **`false`**, or error pages leak config and stack traces |
 | `APP_KEY` | `php artisan key:generate` | generate once, keep stable; changing it logs everyone out and breaks encrypted data |
 | `DB_*` | root, empty password on a shared local server | a dedicated DB user with a password and only this database (KI-004) |
-| `SESSION_DRIVER`, `CACHE_STORE`, `QUEUE_CONNECTION` | `database` | `database` works; **a queue worker must be running**, or syncs stay `Queued` |
+| `SESSION_DRIVER`, `CACHE_STORE` | `file` | `file` on one machine; keep `database` if several machines share the database. The web server and the scheduler / worker users must both be able to write `storage/framework` |
+| `QUEUE_CONNECTION` | `database` | **a queue worker must be running**, or syncs stay `Queued` |
+| `DB_PERSISTENT`, `DB_EMULATE_PREPARES` | `true` only when the database is on another machine | same advice: with the database on the same host they gain little |
+| `AUTH_CACHE_TTL` | unset (300) | `0` if several machines share the database |
+| `SERVER_TIMING` | `true` while looking into speed | `false` (default), `true` only while diagnosing |
 | `MERGEPOINT_CLIENT_ID`, `MERGEPOINT_CLIENT_SECRET`, `EPP_<FARM>_GOOGLE_SHEET_ID` (six), `FARM_PLANNING_<FARM>_GOOGLE_SHEET_ID` (six), `DAILY_FARM_GOOGLE_SHEET_ID`, `MPLF_H1_10_GOOGLE_SHEET_ID`, `MPLF_H11_20_GOOGLE_SHEET_ID` | from the Apps Script properties | the same |
 | `MERGEPOINT_TEST_MODE` | `true` (nothing is sent) | only the starting value: use the **Test mode** switch in System Configuration |
 | `MERGEPOINT_TIMEZONE` | `Asia/Manila` (decides which month is synced) | the same |
@@ -34,15 +38,26 @@ Run in this order. Take a database backup first (below).
 
 Smoke test after deploying: sign in, open `GET /users` and `GET /roles`, and confirm a user with no role gets `403` on both.
 
+## Slow pages
+
+- **Where the time goes:** with `SERVER_TIMING=true`, DevTools (Network, the request, Timing, **Server Timing**) shows `boot`, `total` and `db` in ms, the query count, and how PHP is served. "Waiting for server response" minus `total` is time before PHP started: the request waited in line or the web server is slow. Only people with `view audit logs` get the header.
+
+- Time is mostly database round trips. Check the `.env` keys above, then restart the web server **and** the queue worker; changing `SESSION_DRIVER` signs everyone out once.
+- The first request after a restart or a long idle opens a new connection and takes about a second longer.
+- `php artisan serve` on Windows answers **one request at a time** (`PHP_CLI_SERVER_WORKERS` does nothing there), so DevTools shows waiting time for requests queued behind others. Apache or PHP-FPM does not.
+- To serve requests side by side on Windows, stop `artisan serve` and run, in PowerShell from the project folder, `C:\xampp\apache\bin\httpd.exe -C "Define APP $($PWD.Path.Replace('\','/'))" -f "$PWD\scripts\apache-dev.conf"` (a separate Apache on port 8000 with PHP 8.4; XAMPP's own setup is not touched; Ctrl+C stops it; errors go to `storage/logs/apache-dev.log`). Run `queue:work`, `schedule:work` and `npm run dev` as before, **not** `composer dev`, which starts `artisan serve` on the same port. For local development only.
+
 ## Syncs
 
 - **A run stays `Queued`**: no worker is running (`composer dev` starts one, or `php artisan queue:work`).
-- **A run stays `Running` or `Stopping`** after the worker was killed: after 11 silent minutes, **Stop** closes it (it stops blocking its item by itself after 2 hours). Check the data in MergePoint before running it again.
+- **A run stays `Running` or `Stopping`** after the worker was killed: after 11 silent minutes it is closed as `cancelled` the next time a sync page or the dashboard is opened, or the item is run again. Check the data in MergePoint before running it again.
 - **Stop did not stop it**: the request had already been sent. MergePoint finishes it regardless.
 - **First live use**: fill `.env`, `php artisan config:clear`, restart the worker, switch **Test mode** off in System Configuration (no restart needed for that), then run one farm and colour and compare with an Apps Script run.
 - While the weekly Tuesday schedule is still in Apps Script, the app cannot see those runs: do not run by hand while they are going (about 12:00 to 13:00).
 
 ## Scheduled syncs
+
+**For now Apps Script does the scheduling** (`decisions.md` D-022): keep **Allow scheduled syncs** off. The scheduler cron and the steps below are for when scheduling moves into the app.
 
 - Three things must be running: the web server, a queue worker and the scheduler (`php artisan schedule:work` locally; `composer dev` starts all three).
 - On cPanel add two cron jobs, using the same PHP 8.4 path for both:
@@ -55,8 +70,33 @@ Smoke test after deploying: sign in, open `GET /users` and `GET /roles`, and con
 - Nothing runs until **System Configuration → Allow scheduled syncs** is on and the item is switched on under `/schedules`.
 - Delete the matching Apps Script trigger (`prepareEPP`; for farm planning the weekly `prepareFarmPlanning` and any pending `runFarmPlanning<FARM>`) first, or the sync runs twice.
 - The farm planning script ran every Tuesday around 12:00, one farm every 3 minutes: on `/schedules` that is Tue 12:03 (MPLF), 12:06 (CLF), 12:09 (RMF), 12:12 (MRLF), 12:15 (SPLF), 12:18 (VLF).
+- To enter either set at once, use **Schedule several** on `/schedules`: tick the farms and give the first time (12:03, or 09:03 for daily farm).
 - Daily farm: also delete the weekly `prepareWeeklyTrigger` and any pending `runDailyFarm...` triggers. The script says 09:00, one job every 3 minutes: 09:03 (RMF), 09:06 (MRLF), 09:09 (VLF), 09:12 (CLF), 09:15 (SPLF), 09:18 (CEBU), 09:21 (MPLF H1-10), 09:24 (MPLF H11-20). The weekday is not in the script; read it from the Apps Script trigger.
 - A run more than 10 minutes late (server down) is skipped, not caught up.
+
+### Moving a schedule off Apps Script
+
+Do it one set at a time (EPP, farm planning, daily farm, ...), away from that set's run time, and only once the app runs on a server that is always on.
+
+1. Turn **Allow scheduled syncs** on (`/schedules` does not exist while it is off) and save the set with the same day and time, each schedule left **off**.
+2. In the Apps Script editor run `listTriggers` below. It only shows the signed-in Google account's triggers, so every person who created one must do steps 2 and 3. The editor's **Triggers** page also shows who owns each.
+3. Put the handler names of the set you moved (and no others) in `moved`, then run `deleteMovedTriggers`. Run `listTriggers` again to confirm.
+4. Turn those schedules on, and after the first run check the **Scheduler log** and history.
+
+```js
+function listTriggers() {
+  ScriptApp.getProjectTriggers().forEach(t => console.log(t.getHandlerFunction()));
+}
+
+function deleteMovedTriggers() {
+  const moved = /^(prepareEPP)/; // farm planning: prepareFarmPlanning|runFarmPlanning  daily: prepareWeeklyTrigger|runDailyFarm
+  ScriptApp.getProjectTriggers()
+    .filter(t => moved.test(t.getHandlerFunction()))
+    .forEach(t => { ScriptApp.deleteTrigger(t); console.log('Deleted ' + t.getHandlerFunction()); });
+}
+```
+
+Afterwards nobody should run the old `prepare...` functions by hand: they may create the triggers again, and the app cannot see Apps Script runs.
 - **Nothing ran?** Read the **Scheduler log** on `/schedules`: it says when the scheduler last checked in, and why a due schedule did not fire (it is off, or the master switch is).
 
 ## First super-admin in production

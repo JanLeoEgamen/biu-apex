@@ -124,3 +124,33 @@ Format: **what we chose**, **why**, **what it costs us**.
 - **Chose:** the owner asked that a deleted user can be invited again. The same row comes back as a fresh invitation (`security.md`, "Restoring a deleted account").
 - **Over:** a second row for the same email (needs a schema change and splits the run history), or restoring the old name, password and schedules (access that was removed would return unnoticed).
 - **Cost:** old runs by that person show the email until the next Google sign-in, and their schedules must be switched on again by hand.
+
+## D-021 Syncs of several farms start 3 minutes apart; no past months (2026-12-01)
+
+- **Chose:** the owner asked for Run all on EPP Sync, one schedule for many items and the scripts' 3 minute gap. When a request covers more than one farm, each sync starts 3 minutes after the one before: **Run all** delays the queued jobs, **Schedule several** saves staggered times. Applies to EPP too, not only the two scripts that had it. One farm's **Both** stays immediate; each daily job counts on its own, so the two MPLF ones are spaced too.
+- **No past month:** the owner said the sheet tabs hold only the current month, so syncing an earlier one would overwrite good data.
+- **Over:** a gap setting (nobody asked), or the scheduler delaying jobs itself (staggered times show in the table and can be edited one by one).
+- **Cost:** all 12 EPP syncs take 33 minutes to start, and their buttons stay locked until then.
+
+## D-022 Apps Script does the scheduling for now (2026-12-01)
+
+- **Chose:** the owner asked that scheduling stay in Apps Script, without removing it from the app. **Allow scheduled syncs** stays off; manual runs and **Run all** are used as before. While it is off the Schedules feature is not shown and its routes answer `404`.
+- **Over:** moving the triggers into the app (it is not on an always-on server yet), or removing `/schedules`.
+- **Cost:** scheduled runs do not appear in the app's history, and a manual run can still overlap one (KI-017).
+
+## D-023 Audit log by explicit calls, not middleware (2026-12-01)
+
+- **Chose:** `AuditLog::record()` in each controller write, plus auth events. Role and permission names are compared before and after.
+- **Over:** Cucina's `AuditTrail` middleware, which covers every route by itself but does not diff pivot tables, so it would miss which permissions or roles changed (the gap KI-007 named). Also over a package (`spatie/laravel-activitylog`): it hooks Eloquent events, and these models write with the query builder.
+- **Cost:** a new write is not logged until someone adds the call. No export, no pruning, no record of refused requests.
+
+## D-024 Retheme by redefining the accent colours (2026-12-01)
+
+The owner asked for a cooler, more futuristic colour theme. `indigo` and `violet` are redefined in `tailwind.config.js` (blue and cyan, one shade darker from 500 up for contrast) instead of renaming the classes in every view, controller and module. Cost: the class names no longer match the colours seen.
+
+## D-025 Cut database round trips, as Cucina does (2026-12-01)
+
+The owner tests against a remote database to see real latency: pages took seconds. Ported from Cucina: file sessions and cache, the cached signed-in user, cached settings, persistent connections with the connection setup sent once, and `.htaccess` compression. Added beyond Cucina: emulated prepares (one trip per query instead of two), because the owner wants milliseconds.
+
+- **Over:** porting Cucina's whole `TableCache`. The sync log and history are written by the worker and watched live, and the other pages already answer under a second.
+- **Cost:** the caches are per machine (a write elsewhere is seen after at most 5 minutes for access, 10 for settings; test mode is always read fresh), and a password change now signs out that account's sessions.

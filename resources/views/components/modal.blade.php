@@ -46,8 +46,9 @@ $maxWidth = [
     x-on:keydown.tab.prevent="$event.shiftKey || nextFocusable().focus()"
     x-on:keydown.shift.tab.prevent="prevFocusable().focus()"
     x-show="show"
-    class="fixed inset-0 overflow-y-auto px-4 py-6 sm:px-0 z-[60]"
-    style="display: {{ $show ? 'block' : 'none' }};"
+    {{-- Centred with the panel's auto margins, which still lets a tall panel scroll from its top. --}}
+    class="fixed inset-0 flex flex-col overflow-y-auto px-4 py-6 sm:px-0 z-[60]"
+    style="display: {{ $show ? 'flex' : 'none' }};"
 >
     <div
         x-show="show"
@@ -65,7 +66,7 @@ $maxWidth = [
 
     <div
         x-show="show"
-        class="mb-6 bg-white dark:bg-slate-800 rounded-3xl overflow-hidden shadow-2xl shadow-indigo-300/30 transform transition-all sm:w-full {{ $maxWidth }} sm:mx-auto"
+        class="m-auto w-full shrink-0 bg-white dark:bg-slate-800 rounded-3xl overflow-hidden shadow-2xl shadow-indigo-300/30 transform transition-all {{ $maxWidth }}"
         x-transition:enter="ease-out duration-300"
         x-transition:enter-start="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
         x-transition:enter-end="opacity-100 translate-y-0 sm:scale-100"

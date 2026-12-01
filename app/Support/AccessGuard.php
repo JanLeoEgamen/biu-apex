@@ -85,12 +85,21 @@ class AccessGuard
     // The role choices ([id, name]) the actor may hand out, for the user form's picker.
     public function grantableRoles(array $roleOptions): array
     {
+        // A Super Admin may give every role: no need to read what each one holds.
+        if ($this->superAdmin) {
+            return array_values($roleOptions);
+        }
+
         return array_values(array_filter($roleOptions, fn (array $role) => $this->coversRole($role['id'])));
     }
 
     // Ids of the permissions the actor may not hand out: the role picker disables them.
     public function lockedPermissionIds(): array
     {
+        if ($this->superAdmin) {
+            return [];
+        }
+
         return array_keys(array_filter(
             Role::permissionNamesById(),
             fn (string $name) => ! $this->coversPermissions([$name]),

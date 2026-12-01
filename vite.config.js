@@ -13,6 +13,7 @@ export default defineConfig({
                 'resources/js/pages/roles.js',
                 'resources/js/pages/syncs.js',
                 'resources/js/pages/schedules.js',
+                'resources/js/pages/audit-logs.js',
             ],
             refresh: true,
         }),

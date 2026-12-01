@@ -4,6 +4,7 @@ use App\Models\Role;
 use App\Models\SyncSchedule;
 use App\Models\User;
 use App\Notifications\UserInvited;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
@@ -265,4 +266,45 @@ test('the feed carries Edit and Delete only where they would work', function () 
 
 test('Super Admin is still the protected role name', function () {
     expect(Role::SUPER_ADMIN)->toBe('Super Admin')->and(Role::isProtectedName('Super Admin'))->toBeTrue();
+});
+
+test('a session ends once the account password changes', function () {
+    $user = User::factory()->create();
+    $this->post('/login', ['email' => $user->email, 'password' => 'password']);
+    $this->get('/profile')->assertOk();
+
+    DB::table('users')->where('id', $user->id)->update(['password' => Hash::make('changed-elsewhere')]);
+    Auth::forgetGuards();
+
+    $this->get('/profile')->assertRedirect('/login');
+});
+
+test('the signed-in user is cached until a write changes their access', function () {
+    $user = userInRole('viewer', 'view users');
+    $this->post('/login', ['email' => $user->email, 'password' => 'password']);
+    Auth::forgetGuards();
+    $this->get('/users')->assertOk();
+
+    Auth::forgetGuards();
+    DB::flushQueryLog();
+    DB::enableQueryLog();
+    $this->get('/users')->assertOk();
+    expect(collect(DB::getQueryLog())->pluck('query')->filter(fn (string $sql) => str_contains($sql, 'model_has_')))->toBeEmpty();
+
+    User::syncUserRoles($user->id, []);
+    Auth::forgetGuards();
+    $this->get('/users')->assertForbidden();
+});
+
+test('changing your own password on the users page keeps you signed in', function () {
+    $user = superAdmin();
+    $this->post('/login', ['email' => $user->email, 'password' => 'password']);
+    $this->get('/users')->assertOk();
+
+    $this->putJson("/users/{$user->id}", userPayload(User::roleIdsOfUser($user->id), [
+        'email' => $user->email, 'password' => 'New-passw0rd!', 'password_confirmation' => 'New-passw0rd!',
+    ]))->assertOk();
+    Auth::forgetGuards();
+
+    $this->get('/users')->assertOk();
 });

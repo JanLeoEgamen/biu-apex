@@ -57,9 +57,18 @@ return [
             'prefix_indexes' => true,
             'strict' => true,
             'engine' => null,
-            'options' => extension_loaded('pdo_mysql') ? array_filter([
+            'options' => (extension_loaded('pdo_mysql') ? array_filter([
                 PDO::MYSQL_ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
-            ]) : [],
+                // Keep the connection between web requests: opening one to a remote database costs
+                // over a second. array_filter drops it while false.
+                PDO::ATTR_PERSISTENT => env('DB_PERSISTENT', false),
+            ]) : [])
+            // One round trip per query instead of two (prepare, then execute). Stacked statements are
+            // switched off with it, since emulated prepares would otherwise allow them.
+            + (env('DB_EMULATE_PREPARES') && extension_loaded('pdo_mysql') ? [
+                PDO::ATTR_EMULATE_PREPARES => true,
+                PDO::MYSQL_ATTR_MULTI_STATEMENTS => false,
+            ] : []),
         ],
 
         'mariadb' => [

@@ -4,6 +4,53 @@ Updated when: every feature, fix, error resolved, or schema or permission change
 
 ## [Unreleased]
 
+- change: SPLF and VLF have no Brown for now, so their **Brown** (and **Both**) buttons, and their Brown schedules, are gone; **Run all** on `/syncs` is 10 syncs. Set by `missing_tabs` in `config/mergepoint.php`. Past Brown runs stay in `sync_runs` but are no longer listed on `/syncs`; saved schedules and the `run-brown splf` / `run-brown vlf` permissions are kept for when it returns. Deploy: `php artisan config:clear` (or `config:cache`), `php artisan queue:restart`.
+
+- error: SPLF **White** / **Brown** failed with `HTTP 500 ... Google Sheets API read failed ... Requested entity was not found` while the Apps Script worked. Root cause: `EPP_SPLF_GOOGLE_SHEET_ID` in `.env` was cut off (35 of 44 characters). Restored the full ID; no code change. Check the same key on any other machine, then `php artisan queue:restart`.
+
+- fix: a "DataTables warning: ... Invalid JSON response" popup while a sync changed status. Two history reloads overlapped (the 5 s timer and the live log poll), the newer one aborted the older, and DataTables 3 reports an abort as invalid JSON. `ui/table.js` now ignores status `0` for every table. Deploy: `npm run build`.
+
+- feature: opt-in `Server-Timing` header (`SERVER_TIMING=true`, ported from Cucina), in ms, for people with `view audit logs`; slow after-response work is logged.
+
+- fix: page loads of 1 to 2 s on a Windows machine although each page takes less: `php artisan serve` answers one request at a time there, so a click waited behind the previous page's table or log request. Added `scripts/apache-dev.conf`, an optional separate Apache (PHP 8.4) for local use (`runbook.md`, "Slow pages").
+- change: **requests answer in milliseconds against a remote database** (D-025, ported from Cucina). Root cause of 8 s page loads: every query was a network round trip (about 195 ms each way here) and a page made 7 to 12 of them, two trips each, on a new connection every time. Now: sessions and cache in files, the signed-in user with roles and permissions cached, settings cached, optional kept-open connection (`DB_PERSISTENT`) and one trip per query (`DB_EMULATE_PREPARES`), `AccessGuard` asks nothing extra for a Super Admin, one read fewer in the sync status check, and Apache compression and asset caching in `public/.htaccess`. Measured against the remote database, inside the app: sync pages 7 queries to 1 (about 220 ms), live log 9 to 3 (540 ms), dashboard 12 to 4 (780 ms), users and roles pages about 400 ms; add about 175 ms per request for the kept connection's check. Deploy: set the four `.env` keys (`runbook.md`), restart the web server and queue worker; everyone signs in once more.
+- security: a session now ends when its account's password changes (`AuthenticateSession`), which keeps a restored account's old sessions out now that sessions are files.
+
+- feature: error pages in the app's theme (light and dark, saved name and logo) with **Go back** and **Go home**, for every 4xx and 5xx status. Deploy: `npm run build`.
+
+- change: the default logo is a merge-point emblem (three nodes flowing into one core) instead of the app name's first letter. An uploaded logo still wins. Deploy: `npm run build`.
+
+- fix: in dark mode, hovering **Log out** or **Profile** in the account menu no longer turns the row white with unreadable text, and the menu casts a dark shadow instead of a bright glow.
+
+- change: the History **View** switch (Table / Cards) sits on the title row, leaving the filters and search on one line.
+- fix: a stray vertical scrollbar on the History table.
+
+- change: on signed-out pages the card's layers are even rings on all sides instead of stepping out top-left, with more room under the logo. Deploy: `npm run build`.
+
+- change: sync history has tighter cells, status, period and time on one line, and a search box that fills its row. Deploy: `npm run build`.
+
+- change: sync pages are two columns on wide screens (1280px up): compact run rows on the left (global actions, then farms), Live log and History on the right. Deploy: `npm run build`.
+- fix: dialogs open in the middle of the screen instead of at the top.
+
+- change: cards on signed-in pages lose the stacked layers, which collided in grids, and keep a thin edge and glow; the sync pages have tighter, even spacing. Deploy: `npm run build`.
+
+- change: sync pages are better balanced: single-run cards and **All farms** put the name on the left and the button on the right, with more room around the stacked card layers. Deploy: `npm run build`.
+- change: new colour theme across the app: electric blue to cyan in place of indigo to violet, soft background glows in light and dark, and visible edges on cards and the layers behind them (D-024). Deploy: `npm run build`.
+
+- feature: **Audit Log** (`GET /audit-logs`): who changed users, roles, permissions, system configuration, schedules and profiles, who queued or stopped syncs, and sign ins, outs and failures. New table `audit_logs`, new permission `view audit logs` (KI-007, D-023). Deploy: `php artisan migrate --force`, `php artisan db:seed --class=PermissionSeeder --force`, `npm run build`, `php artisan queue:restart`.
+- change: new welcome page (`GET /`) in place of Laravel's starter page: logo with animated data streams merging into it (CSS only, still for reduced motion), headline, **Log in** or **Go to dashboard**, three feature tiles and the theme toggle. Deploy: `npm run build`.
+- change: the signed-out pages (login, password reset and the rest of the guest layout) show the same data streams (`x-merge-streams`) flowing in behind the card. Deploy: `npm run build`.
+- fix: on those pages the theme toggle sat above the logo instead of top right; the component's `relative` beat the `absolute` passed to it.
+- feature: more table filters: sync history (Sync, Status, Started), Schedules (Type, Schedule, Day) and Users (Status). Deploy: `npm run build`.
+- fix: a run whose worker died is closed by itself after 11 silent minutes (KI-018).
+- fix: an expired session goes to the sign-in page instead of a browser alert and a stalled log (KI-019).
+- feature: a toast when a sync run ends, while its page is open (KI-020).
+- fix: the two MPLF daily jobs start 3 minutes apart like the other daily jobs (KI-025). Deploy: `npm run build`, `php artisan queue:restart`.
+- feature: `SyncRoleSeeder` creates one role each for EPP Sync, Farm Planning and Daily Farm. Deploy: `php artisan db:seed --class=SyncRoleSeeder --force`.
+- change (access): while **Allow scheduled syncs** is off, Schedules is gone from the sidebar and dashboard and its routes answer `404`. Saved schedules are kept.
+- decision: Apps Script stays the only scheduler for now; the app's schedules are kept but left switched off (D-022).
+- docs: runbook steps and a script for removing the Apps Script triggers when a schedule moves into the app (KI-017).
+- feature: **Run all** on EPP Sync, and **Schedule several** on `/schedules` to give many syncs one set of days and a time. Syncs of more than one farm start 3 minutes apart (including the existing Run all on Farm Planning and Daily Farm). `PUT /schedules` takes `items[]` instead of `item`. Deploy: `npm run build`, `php artisan queue:restart`.
 - change (auth): users are now **invited**. Public registration (`GET /register`, `POST /register`) is removed; `POST /users` takes only email and roles and emails a sign-in link; the name is filled in on the first Google sign-in. Deploy: a working mailer.
 - feature: inviting a deleted user's email restores that account with the new roles; its old password, sessions and reset tokens are dropped and its schedules switched off.
 - feature: **Resend invite** on invited users (`POST /users/{id}/invite`, `create users`, 6 a minute).

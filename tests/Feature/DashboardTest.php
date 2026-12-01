@@ -1,9 +1,12 @@
 <?php
 
+use App\Models\Setting;
 use App\Models\SyncRun;
+use App\Support\ScheduledSyncs;
 
 test('the dashboard shows runs and schedules only to those who may see them', function () {
     SyncRun::createRun('mplf-white', userWith()->id);
+    Setting::put([ScheduledSyncs::SETTING => '1']);
 
     $this->actingAs(userWith())->get('/dashboard')
         ->assertOk()

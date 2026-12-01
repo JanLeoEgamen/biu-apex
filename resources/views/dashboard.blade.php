@@ -14,11 +14,7 @@
         }
 
         if (isset($schedules)) {
-            $tiles[] = [__('Schedules on'), $schedules['on'], match (true) {
-                ! $schedules['allowed'] => __('Switched off in System Configuration'),
-                ! $schedules['alive'] => __('The scheduler is not running'),
-                default => __('The scheduler is running'),
-            }];
+            $tiles[] = [__('Schedules on'), $schedules['on'], $schedules['alive'] ? __('The scheduler is running') : __('The scheduler is not running')];
         }
     @endphp
 

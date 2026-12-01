@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AuditLog;
 use App\Models\Role;
 use App\Models\User;
 use App\Notifications\UserInvited;
@@ -85,11 +86,13 @@ class UserController extends Controller implements HasMiddleware
                 ->toJson();
         }
 
+        $roles = Role::options();
+
         return view('users.index', [
             // The Role filter lists every role, in use or not.
-            'roleNames' => array_column(Role::options(), 'name'),
+            'roleNames' => array_column($roles, 'name'),
             // The role boxes in the modal: only roles you may give.
-            'grantableRoles' => $guard->grantableRoles(Role::options()),
+            'grantableRoles' => $guard->grantableRoles($roles),
         ]);
     }
 
@@ -190,6 +193,7 @@ class UserController extends Controller implements HasMiddleware
         $validated = $this->validateUser($request);
 
         $userId = User::createUser($validated, $validated['roles']);
+        AuditLog::record('Invited a user', $validated['email'], AuditLog::diff([], User::auditSnapshot($userId)));
 
         // The account stands even if the email fails: they can sign in without it.
         if (! $this->sendInvitation(User::findOrFail($userId))) {
@@ -220,6 +224,8 @@ class UserController extends Controller implements HasMiddleware
             return $this->errorResponse('The invitation email could not be sent. Try again later.', 502);
         }
 
+        AuditLog::record('Resent an invitation', $user->email);
+
         return $this->successResponse('Invitation sent to '.$user->email.'.');
     }
 
@@ -249,7 +255,23 @@ class UserController extends Controller implements HasMiddleware
 
         $validated = $this->validateUser($request);
 
+        $before = User::auditSnapshot((int) $id);
+
         User::updateUser((int) $id, $validated, $validated['roles']);
+
+        // Your own password: reload, or the session keeps the old hash and the next request signs you out.
+        if ((int) $id === (int) $request->user()->id) {
+            $request->user()->refresh();
+        }
+
+        $changes = AuditLog::diff($before, User::auditSnapshot((int) $id));
+
+        // Only the fact: the value is never written down.
+        if (! empty($validated['password'])) {
+            $changes['password'] = ['(hidden)', 'changed'];
+        }
+
+        AuditLog::record('Edited a user', $before['email'], $changes);
 
         return $this->successResponse('User updated successfully.');
     }
@@ -274,7 +296,10 @@ class UserController extends Controller implements HasMiddleware
             return $this->errorResponse(self::BEYOND_YOUR_ACCESS, 403);
         }
 
+        $before = User::auditSnapshot((int) $id);
+
         User::deleteUser((int) $id);
+        AuditLog::record('Deleted a user', $before['email'], AuditLog::diff(['roles' => $before['roles']], []));
 
         return $this->successResponse('User deleted successfully.');
     }

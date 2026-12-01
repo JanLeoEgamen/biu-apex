@@ -26,7 +26,7 @@ class MergePoint
     // it without a restart. Until someone saves it, MERGEPOINT_TEST_MODE (default true) decides.
     public static function testMode(): bool
     {
-        $saved = Setting::values()['test_mode'] ?? null;
+        $saved = Setting::fresh()['test_mode'] ?? null;
 
         return $saved === null ? (bool) config('mergepoint.test_mode') : $saved === '1';
     }
@@ -119,7 +119,7 @@ class MergePoint
     }
 
     // One token serves every run until shortly before it expires (24 hours). Encrypted, because the
-    // cache is a database table.
+    // cache is stored on disk or in a database table.
     private static function token(Closure $log): string
     {
         if ($cached = Cache::get(self::TOKEN_KEY)) {

@@ -26,7 +26,9 @@ Pest 4 on top of PHPUnit. Updated when: tests, helpers, the test command or the 
 - `tests/Feature/ConfirmationTest.php`: the edit forms keep the hooks that make saving ask first (the clicks themselves are JavaScript, not covered by Pest).
 - `tests/Feature/SyncTest.php`: per-item permissions, all-or-nothing requests, duplicate refusal, the exact ingest query and period, one token for several runs, `401` and `429` handling, failures in the history (no sheet id), test mode sending nothing, the refresh call, the live log (no secrets, one run), cancel and stop (before and after sending, permission, dead worker). Uses `Http::preventStrayRequests()`, so no test reaches MergePoint. Laravel calls **every** matching fake, so URL patterns must not overlap.
 - `tests/Feature/ScheduleTest.php`: schedule permissions and validation, the master switch, due / not due / late, one run per slot, owner losing permission, skipping an unfinished item, the scheduler warning. Every test blocks real outgoing requests (`tests/TestCase.php`).
+- `tests/Feature/AuditLogTest.php`: `view audit logs`, no write route, the role and user diffs (never the password), nothing for a refused request, sign in / out / failed, the feed escaping and a forged column name, and a failing log not blocking the change.
 - `tests/Feature/DashboardTest.php`: each dashboard block shows only with its permission.
+- `tests/Feature/ErrorPageTest.php`: the themed error page for an unmatched URL (saved name, no session) and for each 4xx / 5xx status; a server error never shows its message.
 - `tests/Feature/ProfileTest.php`: Breeze's, with account deletion now asserted as a **soft** delete.
 
 ## Helpers (in `tests/Pest.php`)
@@ -53,4 +55,4 @@ Schedules, both System Configuration switches and a real `schedule:run` were che
 
 ## Baseline
 
-**142 tests, 664 assertions**, all passing. Update this number whenever tests are added or removed.
+**175 tests, 819 assertions**, all passing. Update this number whenever tests are added or removed.

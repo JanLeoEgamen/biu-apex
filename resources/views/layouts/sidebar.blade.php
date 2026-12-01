@@ -42,8 +42,10 @@
         @endcan
 
         @can('view schedules')
-            <x-side-link :href="route('schedules.index')" :active="request()->routeIs('schedules.*')" :label="__('Schedules')"
-                         icon="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" />
+            @if (\App\Support\ScheduledSyncs::allowed())
+                <x-side-link :href="route('schedules.index')" :active="request()->routeIs('schedules.*')" :label="__('Schedules')"
+                             icon="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" />
+            @endif
         @endcan
 
         @can('view users')
@@ -54,6 +56,11 @@
         @can('view roles')
             <x-side-link :href="route('roles.index')" :active="request()->routeIs('roles.*')" :label="__('Roles')"
                          icon="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" />
+        @endcan
+
+        @can('view audit logs')
+            <x-side-link :href="route('audit-logs.index')" :active="request()->routeIs('audit-logs.*')" :label="__('Audit Log')"
+                         icon="M12 7.5h1.5m-1.5 3h1.5m-7.5 3h7.5m-7.5 3h7.5m3-9h3.375c.621 0 1.125.504 1.125 1.125V18a2.25 2.25 0 01-2.25 2.25M16.5 7.5V18a2.25 2.25 0 002.25 2.25M16.5 7.5V4.875c0-.621-.504-1.125-1.125-1.125H4.125C3.504 3.75 3 4.254 3 4.875V18a2.25 2.25 0 002.25 2.25h13.5M6 7.5h3v3H6v-3z" />
         @endcan
 
         @can('view system configuration')

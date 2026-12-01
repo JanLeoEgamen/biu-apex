@@ -49,6 +49,11 @@ const start = () => {
         label: 'Role',
         options: [{ label: 'All', value: '' }, ...roleNames.map((name) => ({ label: name, value: name }))],
         test: (row, value) => (row.role_names ?? []).includes(value),
+    }, {
+        id: 'status',
+        label: 'Status',
+        options: [{ label: 'All', value: '' }, { label: 'Active', value: 'active' }, { label: 'Invited', value: 'invited' }],
+        test: (row, value) => Boolean(row.invited) === (value === 'invited'),
     }];
 
     const table = makeTable(tableElement, {

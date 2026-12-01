@@ -34,7 +34,7 @@ function scheduledOwner(): User
 
 function schedulePayload(array $overrides = []): array
 {
-    return array_merge(['item' => 'mplf-white', 'enabled' => 1, 'days' => [4, 2], 'time' => '12:00'], $overrides);
+    return array_merge(['items' => ['mplf-white'], 'enabled' => 1, 'days' => [4, 2], 'time' => '12:00'], $overrides);
 }
 
 function runs(): int
@@ -43,8 +43,9 @@ function runs(): int
 }
 
 test('the page needs view schedules, and saving needs edit schedules and the right to run the item', function () {
+    switchSchedules(true);
     $this->actingAs(userWith())->get('/schedules')->assertForbidden();
-    $this->actingAs(userWith('view schedules'))->get('/schedules')->assertOk()->assertSee('switched off in System Configuration');
+    $this->actingAs(userWith('view schedules'))->get('/schedules')->assertOk();
     $this->actingAs(userWith('view schedules', 'run-white mplf'))->putJson('/schedules', schedulePayload())->assertForbidden();
     $this->actingAs(userWith('edit schedules', 'run-brown mplf'))->putJson('/schedules', schedulePayload())->assertForbidden();
 
@@ -61,9 +62,10 @@ test('the page needs view schedules, and saving needs edit schedules and the rig
 });
 
 test('a schedule needs a known item, a day and a real time', function () {
+    switchSchedules(true);
     $this->actingAs(userWith('edit schedules', 'run-white mplf'));
 
-    foreach ([['item' => 'nope'], ['days' => []], ['days' => [8]], ['time' => '25:00']] as $wrong) {
+    foreach ([['items' => ['nope']], ['items' => []], ['days' => []], ['days' => [8]], ['time' => '25:00']] as $wrong) {
         $this->putJson('/schedules', schedulePayload($wrong))->assertUnprocessable();
     }
 });
@@ -176,7 +178,18 @@ test('the Test mode switch wins over .env once saved, and a running worker follo
     $this->get('/syncs')->assertSee('Test mode is on');
 });
 
+test('the feed carries what the Type, Schedule and Day filters test', function () {
+    scheduledOwner();
+    $viewer = userWith('view schedules');
+
+    $rows = collect(feedRows($viewer, '/schedules'))->keyBy('sync');
+
+    expect($rows['MPLF White'])->toMatchArray(['page' => 'epp', 'on' => true, 'days' => 'Tue'])
+        ->and($rows['MPLF Planning'])->toMatchArray(['page' => 'planning', 'on' => false, 'days' => '']);
+});
+
 test('the page warns until the scheduler has checked in', function () {
+    switchSchedules(true);
     $this->actingAs(userWith('view schedules'));
 
     $this->get('/schedules')->assertSee('data-alive="0"', false);
@@ -216,10 +229,45 @@ test('the log says when the master switch is what stopped a schedule', function 
 });
 
 test('saving says whether the schedule is on', function () {
+    switchSchedules(true);
     $this->actingAs(userWith('edit schedules', 'run-white mplf'));
 
     $this->putJson('/schedules', schedulePayload())->assertJson(['message' => 'Schedule saved and turned on.']);
     $this->putJson('/schedules', schedulePayload(['enabled' => 0]))->assertJson(['message' => 'Schedule saved, but it is OFF, so it will not run.']);
+});
+
+test('several syncs take one schedule, farms 3 minutes apart in catalogue order', function () {
+    switchSchedules(true);
+    $this->actingAs(userWith('edit schedules', 'run-white mplf', 'run-brown mplf', 'run-white clf'));
+
+    $this->putJson('/schedules', schedulePayload(['items' => ['clf-white', 'mplf-white']]))
+        ->assertJson(['message' => '2 schedules saved and turned on. Times: 12:00 to 12:03, 3 minutes apart.']);
+
+    expect(DB::table('sync_schedules')->pluck('time', 'item')->all())->toEqual(['clf-white' => '12:03', 'mplf-white' => '12:00']);
+
+    // One farm's two colours share the time.
+    $this->putJson('/schedules', schedulePayload(['items' => ['mplf-white', 'mplf-brown'], 'time' => '23:59']))->assertOk();
+    expect(DB::table('sync_schedules')->where('item', 'mplf-brown')->value('time'))->toBe('23:59');
+
+    // Past midnight, or one sync that is not theirs, saves nothing.
+    $this->putJson('/schedules', schedulePayload(['items' => ['mplf-white', 'clf-white'], 'time' => '23:58']))->assertUnprocessable();
+    $this->putJson('/schedules', schedulePayload(['items' => ['mplf-white', 'clf-brown'], 'time' => '08:00']))->assertForbidden();
+    expect(DB::table('sync_schedules')->where('item', 'mplf-white')->value('time'))->toBe('23:59');
+});
+
+test('with the switch off, Schedules is neither shown nor reachable', function () {
+    switchSchedules(false);
+    $this->actingAs(userWith('view schedules', 'edit schedules', 'run-white mplf'));
+
+    $this->get('/schedules')->assertNotFound();
+    $this->getJson('/schedules/log')->assertNotFound();
+    $this->putJson('/schedules', schedulePayload())->assertNotFound();
+    $this->get('/dashboard')->assertDontSee('href="'.route('schedules.index').'"', false)->assertDontSee('Schedules on');
+
+    switchSchedules(true);
+    $this->get('/dashboard')->assertSee('href="'.route('schedules.index').'"', false);
+
+    expect(DB::table('sync_schedules')->count())->toBe(0);
 });
 
 test('the scheduler is registered to run every minute', function () {

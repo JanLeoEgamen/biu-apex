@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\ProfileUpdateRequest;
+use App\Models\AuditLog;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -27,6 +28,8 @@ class ProfileController extends Controller
      */
     public function update(ProfileUpdateRequest $request): RedirectResponse
     {
+        $before = User::auditSnapshot((int) $request->user()->id);
+
         $request->user()->fill($request->validated());
 
         if ($request->user()->isDirty('email')) {
@@ -34,6 +37,10 @@ class ProfileController extends Controller
         }
 
         $request->user()->save();
+
+        if ($changes = AuditLog::diff($before, User::auditSnapshot((int) $request->user()->id))) {
+            AuditLog::record('Edited their profile', $before['email'], $changes);
+        }
 
         return Redirect::route('profile.edit')->with('status', 'profile-updated');
     }
@@ -53,6 +60,8 @@ class ProfileController extends Controller
         if (User::isSuperAdmin((int) $user->id)) {
             return back()->withErrors(['password' => 'A Super Admin account cannot be deleted.'], 'userDeletion');
         }
+
+        AuditLog::record('Deleted their own account', $user->email);
 
         Auth::logout();
 

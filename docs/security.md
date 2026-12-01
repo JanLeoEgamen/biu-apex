@@ -8,6 +8,11 @@ Updated when: auth, permissions, roles, validation, uploads, config or secrets c
 - Login is rate limited in `LoginRequest` (5 failed attempts per email+IP). Verification-link routes throttle at 6/min.
 - CSRF is on for every non-GET route (Laravel default).
 - Users are soft deleted (`users.deleted_at`). `User` uses `SoftDeletes`, so Laravel's login lookup skips a deleted account: it cannot sign in.
+- **A session ends when the account's password changes** (`authenticateSessions()` in `bootstrap/app.php`), including a password set by someone else on `/users` and the random one a restored account gets. File sessions cannot be deleted by user, so this is what keeps old ones out. Changing your own password keeps you signed in.
+- **The signed-in user, roles and permissions are cached** (`App\Auth\CachedUserProvider`, `AUTH_CACHE_TTL`, default 300 s, 0 = off). Any write this app makes to `users`, `roles`, `permissions` or the pivots drops it at once. A row edited by hand, or by another machine sharing the database, is seen only after the TTL: with more than one machine set `AUTH_CACHE_TTL=0`. The cache files hold password hashes, so `storage/framework/cache` must stay unreadable from the web.
+- **`Server-Timing` header** (`SERVER_TIMING`, off by default): PHP and database time, query count, PHP type and OPcache state, sent only to people with `view audit logs`. No SQL, values or paths are included.
+- `DB_EMULATE_PREPARES=true` escapes bound values in PHP instead of on the server; stacked statements are switched off with it. Keep the database charset `utf8mb4`.
+- **Seeded sync roles.** `SyncRoleSeeder` creates `EPP Sync`, `Farm Planning` and `Daily Farm`. They are ordinary roles (editable, not protected) and each can see every sync page and everyone's history through `view syncs`, but run only its own page's items.
 - **Restoring a deleted account.** Inviting its email (`create users`) brings the same row back with only the posted roles: random password, blank name, no remember token, sessions, password reset tokens or direct permissions, and the schedules it set are switched off (`User::createUser`).
 - **No public registration.** An account exists only when someone with `create users` invites it on `/users` (or `db:seed` creates the owner). The invited account gets a random password nobody knows; the invitation email (`Notifications\UserInvited`) holds only a link to `/login`, no token. The person signs in with Google, or sets a password through `POST /forgot-password`.
 - Email verification is not enforced: see `known-issues.md` KI-002.
@@ -27,6 +32,7 @@ Model: users get **roles**, roles get **permissions**, controllers require a per
 | `create roles` | `GET /roles/create`, `POST /roles` |
 | `edit roles` | `GET /roles/{id}/edit`, `PUT /roles/{id}` (name and permissions) |
 | `delete roles` | `DELETE /roles/{id}` |
+| `view audit logs` | `GET /audit-logs`: everyone's actions, email addresses and IPs. Only `Super Admin` has it until a role is given it |
 | `view system configuration` | `GET /system-configuration` |
 | `edit system configuration` | `PUT /system-configuration` (system name and logo shown to everyone, **test mode** and the scheduled-syncs switch) |
 | `view syncs` | `GET /syncs`, `GET /syncs/farm-planning`, `GET /syncs/daily-farm`, `GET /syncs/data-updates`, and is required (with the item's own) for `POST /syncs`. Shows everyone's run history, also the recent runs on `GET /dashboard` |
@@ -96,11 +102,23 @@ Validation is inline in controllers (`$request->validate()`), and Blade escapes 
 - MergePoint: `MERGEPOINT_CLIENT_ID`, `MERGEPOINT_CLIENT_SECRET` and the `EPP_*_GOOGLE_SHEET_ID` and `FARM_PLANNING_*_GOOGLE_SHEET_ID` keys (six each), `DAILY_FARM_GOOGLE_SHEET_ID` and the two `MPLF_H*_GOOGLE_SHEET_ID` live in `.env` only (`config/mergepoint.php`) and are never sent to the browser. The access token is cached **encrypted** in the `cache` table for 23 hours.
 - Run history is visible to everyone with `view syncs`. A token failure records only the HTTP status, and a lost connection a fixed sentence, because the URL holds the sheet id. Other API errors are shown as MergePoint words them (cut at 500 characters).
 - The live log (`GET /syncs/log`) is also open to everyone with `view syncs`. It never holds the token, the secret or a sheet id (a test checks this); anything new passed to `SyncRun::addLog()` must keep it so.
-- **Scheduled syncs** need the System Configuration switch (`edit system configuration`, off by default). Setting a schedule needs `edit schedules` **and** the item's permission, and both are checked again each time it fires, so removing someone's role or account stops their schedules.
+- **Scheduled syncs** need the System Configuration switch (`edit system configuration`, off by default). While it is off, `/schedules`, `/schedules/log` and `PUT /schedules` answer `404` to everyone and the sidebar link and dashboard tile are hidden; saved schedules are kept. Setting a schedule needs `edit schedules` **and** the permission of every item in the request (one refusal saves nothing), and both are checked again each time it fires, so removing someone's role or account stops their schedules.
 - **Test mode** is a System Configuration switch (`edit system configuration`): whoever holds that permission can turn live runs on for everyone. Until it is saved, `MERGEPOINT_TEST_MODE` decides, and that defaults to `true`, so a machine nobody configured cannot change live farm data. The mode is read when a run starts, not when it is queued.
 - `.env` is git-ignored; only `.env.example` is committed and it holds no secrets.
 - `APP_KEY` must be generated per environment (`php artisan key:generate`).
 
+## Audit log
+
+`App\Models\AuditLog::record()` writes one row to `audit_logs`; the page is `/audit-logs`.
+
+- **Recorded:** users (invite, resend, edit, delete), roles (create, edit, delete, with the permissions added and removed), system configuration (test mode included), schedules, syncs queued, cancelled or stopped, own profile and password changes, own account deletion, and sign in, sign out, failed sign in, lockout and password reset (from Laravel's auth events, so password and Google sign-in alike).
+- **Not recorded:** page views, refused requests (`403`, validation), scheduled runs (they are in the sync history), a refused Google sign-in, and anything done from the console, a seeder or the database.
+- **Never stored:** passwords (a change says only that it changed) and tokens. A failed sign in keeps the address typed and no account name.
+- **Append only** in the app: there is no route or method that updates or deletes a row. The database itself does not enforce it.
+- **A failed write is reported to the log and never blocks the action.**
+- **Personal data:** names, emails and IP addresses. Give `view audit logs` to few people. Text people typed is escaped in the feed.
+- **A new write must record itself**; nothing does it automatically (`recipes.md`).
+
 ## Known weaknesses
 
-See `known-issues.md`: KI-002 (no email verification), KI-004 (root DB user, empty password, shared server), KI-007 (no audit log of role and permission changes), KI-012 (no caching of users, roles and permissions).
+See `known-issues.md`: KI-002 (no email verification), KI-004 (root DB user, empty password, shared server), KI-012 (no caching of users, roles and permissions).

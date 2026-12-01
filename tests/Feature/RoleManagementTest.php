@@ -130,7 +130,7 @@ test('the permission picker is grouped: a section, a row per resource, a box per
     $groups = Role::permissionGroups();
 
     expect(array_column($groups, 'label'))->toBe(['Administration', 'Syncs', 'EPP Sync', 'Farm Planning', 'Daily Farm', 'Data Updates'])
-        ->and(array_column($groups[0]['resources'], 'label'))->toBe(['Roles', 'Users', 'System Configuration'])
+        ->and(array_column($groups[0]['resources'], 'label'))->toBe(['Roles', 'Users', 'System Configuration', 'Audit Logs'])
         ->and(array_column($groups[0]['resources'][1]['permissions'], 'action'))->toBe(['View', 'Create', 'Edit', 'Delete'])
         ->and(array_column($groups[2]['resources'], 'label'))->toBe(['Egg Purchase', 'MPLF', 'CLF', 'RMF', 'MRLF', 'SPLF', 'VLF'])
         ->and(array_column($groups[2]['resources'][1]['permissions'], 'action'))->toBe(['Run White', 'Run Brown'])
