@@ -4,7 +4,7 @@ Step-by-step checklists for the changes you will make most often, taken from how
 
 ## Add a permission
 
-1. Add `'view reports'` (`<action> <resource>`, lower case) to `Role::PERMISSIONS` in `app/Models/Role.php`. No apostrophes inside the list: the harness reads every quoted word in it. A new resource also needs a section in `Role::PERMISSION_SECTIONS` (until then it shows under "Other" on the role form).
+1. Add `'view reports'` (`<action> <resource>`, lower case) to `Role::PERMISSIONS` in `app/Models/Role.php`. No apostrophes inside the list: the harness reads every quoted word in it. A new resource (or a new `run-<job>` action) also needs a section in `Role::PERMISSION_SECTIONS` (until then it shows under "Other" on the role form).
 2. Guard the action: `new Middleware('permission:view reports', only: ['index'])` in the controller's `middleware()`. Hide links with `@can('view reports')`.
 3. Run `php artisan db:seed --class=PermissionSeeder` (locally, and on every deploy). It writes the permission **and gives it to `Super Admin`**; without it no role can hold it and `Super Admin` gets `403`.
 4. Document it: a row in the catalogue in `security.md`, and the endpoint in `api.md`.

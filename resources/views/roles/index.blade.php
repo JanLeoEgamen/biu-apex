@@ -35,7 +35,7 @@
 
     {{-- Add / Edit: one modal. $permissionGroups is Role::permissionGroups() (section > resource row > one box
          per action); $lockedPermissionIds are the ones you may not give, drawn disabled. The server checks again. --}}
-    <x-modal name="role-modal" maxWidth="xl">
+    <x-modal name="role-modal" maxWidth="2xl">
         <form id="role-form" method="POST" action="" data-store-url="{{ route('roles.store') }}" class="p-6" novalidate>
             @csrf
             <input type="hidden" name="_method" value="PUT" disabled>
@@ -48,25 +48,57 @@
                 <x-text-input id="role-name" name="name" type="text" class="mt-1 block w-full" autocomplete="off" required />
             </div>
 
-            <div class="mt-5 max-h-[45vh] space-y-5 overflow-y-auto pr-1">
+            {{-- A `data-select-all` box ticks every box inside its own `data-group` (a section, or one row). --}}
+            <div class="mt-5 flex items-baseline justify-between gap-3">
+                <p class="text-sm font-medium text-slate-700 dark:text-slate-300">{{ __('Permissions') }}</p>
+                <p class="text-xs text-slate-500 dark:text-slate-400" aria-live="polite">
+                    <span data-selected-count>0</span> {{ __('selected') }}
+                </p>
+            </div>
+            @if ($lockedPermissionIds)
+                <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">{{ __('Greyed boxes are locked: you can only give permissions you have yourself.') }}</p>
+            @endif
+
+            <div class="mt-2 max-h-[calc(100vh-23rem)] min-h-[12rem] space-y-3 overflow-y-auto pr-2">
                 @foreach ($permissionGroups as $group)
-                    <section>
-                        <h4 class="text-xs font-semibold uppercase tracking-wider text-slate-400">{{ __($group['label']) }}</h4>
-                        @foreach ($group['resources'] as $row)
-                            <div class="mt-2 flex flex-wrap items-center gap-2">
-                                <span class="w-20 text-sm font-medium text-slate-700 dark:text-slate-300">{{ $row['label'] }}</span>
-                                @foreach ($row['permissions'] as $permission)
-                                    @php($isLocked = in_array($permission['id'], $lockedPermissionIds, true))
-                                    <label class="flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm transition duration-200
-                                                  {{ $isLocked ? 'cursor-not-allowed border-slate-100 text-slate-300 dark:border-slate-700 dark:text-slate-600' : 'cursor-pointer border-slate-200 text-slate-600 hover:border-indigo-200 hover:bg-indigo-50/60 has-[:checked]:border-indigo-300 has-[:checked]:bg-indigo-50 has-[:checked]:text-indigo-700 dark:border-slate-600 dark:text-slate-300 dark:hover:bg-slate-700/60 dark:has-[:checked]:border-indigo-500 dark:has-[:checked]:bg-indigo-900/40 dark:has-[:checked]:text-indigo-200' }}"
-                                           @if ($isLocked) title="{{ __('You can only give permissions you have yourself.') }}" @endif>
-                                        <input type="checkbox" name="permissions[]" value="{{ $permission['id'] }}" @disabled($isLocked)
-                                               class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-300">
-                                        {{ $permission['action'] }}
-                                    </label>
-                                @endforeach
-                            </div>
-                        @endforeach
+                    <section data-group class="rounded-2xl border border-slate-200 dark:border-slate-700">
+                        <div class="sticky top-0 z-10 flex items-center justify-between gap-3 rounded-t-2xl border-b border-slate-200 bg-indigo-50 px-4 py-2.5 dark:border-slate-700 dark:bg-slate-900">
+                            <h4 class="text-sm font-semibold text-slate-800 dark:text-slate-100">
+                                <label class="flex cursor-pointer items-center gap-3">
+                                    <input type="checkbox" data-select-all class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-300 disabled:opacity-40">
+                                    {{ __($group['label']) }}
+                                </label>
+                            </h4>
+                            <span data-group-count class="rounded-full bg-white px-2.5 py-0.5 text-xs font-medium text-slate-500 dark:bg-slate-800 dark:text-slate-400"></span>
+                        </div>
+                        {{-- The rows hang off a line under the section's own box. --}}
+                        <div class="my-2 ml-6 mr-2 border-l-2 border-slate-100 pl-3 dark:border-slate-700">
+                            @foreach ($group['resources'] as $row)
+                                <div data-group role="group" aria-label="{{ $row['label'] }}" class="flex flex-col gap-2 rounded-lg px-2 py-1.5 hover:bg-slate-50 sm:flex-row sm:items-center sm:gap-4 dark:hover:bg-slate-700/30">
+                                    {{-- A row with one box needs no "select all"; the gap keeps the names aligned. --}}
+                                    @if (count($row['permissions']) > 1)
+                                        <label class="flex shrink-0 cursor-pointer items-center gap-3 text-sm text-slate-600 sm:w-36 dark:text-slate-300">
+                                            <input type="checkbox" data-select-all class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-300 disabled:opacity-40">
+                                            {{ $row['label'] }}
+                                        </label>
+                                    @else
+                                        <span class="shrink-0 pl-7 text-sm text-slate-600 sm:w-36 dark:text-slate-300">{{ $row['label'] }}</span>
+                                    @endif
+                                    <div class="flex flex-wrap gap-2">
+                                        @foreach ($row['permissions'] as $permission)
+                                            @php($isLocked = in_array($permission['id'], $lockedPermissionIds, true))
+                                            <label class="flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm transition duration-200
+                                                          {{ $isLocked ? 'cursor-not-allowed border-slate-100 text-slate-300 dark:border-slate-700 dark:text-slate-600' : 'cursor-pointer border-slate-200 text-slate-600 hover:border-indigo-200 hover:bg-indigo-50/60 has-[:checked]:border-indigo-300 has-[:checked]:bg-indigo-50 has-[:checked]:text-indigo-700 dark:border-slate-600 dark:text-slate-300 dark:hover:bg-slate-700/60 dark:has-[:checked]:border-indigo-500 dark:has-[:checked]:bg-indigo-900/40 dark:has-[:checked]:text-indigo-200' }}"
+                                                   @if ($isLocked) title="{{ __('You can only give permissions you have yourself.') }}" @endif>
+                                                <input type="checkbox" name="permissions[]" value="{{ $permission['id'] }}" @disabled($isLocked)
+                                                       class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-300">
+                                                {{ $permission['action'] }}
+                                            </label>
+                                        @endforeach
+                                    </div>
+                                </div>
+                            @endforeach
+                        </div>
                     </section>
                 @endforeach
             </div>

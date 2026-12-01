@@ -129,11 +129,13 @@ test('the permission picker is grouped: a section, a row per resource, a box per
     seedPermissions();
     $groups = Role::permissionGroups();
 
-    expect(array_column($groups, 'label'))->toBe(['Administration', 'Syncs', 'Farms'])
+    expect(array_column($groups, 'label'))->toBe(['Administration', 'Syncs', 'EPP Sync', 'Farm Planning', 'Daily Farm', 'Data Updates'])
         ->and(array_column($groups[0]['resources'], 'label'))->toBe(['Roles', 'Users', 'System Configuration'])
         ->and(array_column($groups[0]['resources'][1]['permissions'], 'action'))->toBe(['View', 'Create', 'Edit', 'Delete'])
-        ->and(array_column($groups[2]['resources'], 'label'))->toBe(['MPLF', 'CLF', 'RMF', 'MRLF', 'SPLF', 'VLF', 'CEBU'])
-        ->and(array_column($groups[2]['resources'][0]['permissions'], 'action'))->toBe(['Run White', 'Run Brown', 'Run Planning', 'Run Daily']);
+        ->and(array_column($groups[2]['resources'], 'label'))->toBe(['Egg Purchase', 'MPLF', 'CLF', 'RMF', 'MRLF', 'SPLF', 'VLF'])
+        ->and(array_column($groups[2]['resources'][1]['permissions'], 'action'))->toBe(['Run White', 'Run Brown'])
+        ->and(array_column($groups[4]['resources'], 'label'))->toBe(['MPLF', 'CLF', 'RMF', 'MRLF', 'SPLF', 'VLF', 'CEBU'])
+        ->and(array_column($groups[5]['resources'], 'label'))->toBe(['DTR STS', 'Reporting Summaries']);
 });
 
 test('a permission nobody grouped is listed under Other, not lost', function () {

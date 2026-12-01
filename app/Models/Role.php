@@ -32,13 +32,16 @@ class Role extends SpatieRole
         'run-daily splf', 'run-daily vlf', 'run-daily cebu',
     ];
 
-    // How the roles page groups the permissions: section => the resources in it (the word after the
-    // action in a permission name). Only the picker's layout; nothing is checked against it. A new
-    // resource with no section is listed under "Other".
+    // How the roles page groups the permissions: section => what belongs in it, named by the action
+    // (`run-daily`, one row per farm) or by the resource. The sections after Syncs match the sidebar
+    // pages. Only the picker's layout; nothing is checked against it. Anything unlisted is under "Other".
     public const PERMISSION_SECTIONS = [
         'Administration' => ['roles', 'users', 'system configuration'],
-        'Syncs' => ['syncs', 'schedules', 'reporting summaries', 'egg purchase', 'dtr sts'],
-        'Farms' => ['mplf','clf', 'rmf', 'mrlf', 'splf', 'vlf', 'cebu'],
+        'Syncs' => ['syncs', 'schedules'],
+        'EPP Sync' => ['run-white', 'run-brown', 'egg purchase'],
+        'Farm Planning' => ['run-planning'],
+        'Daily Farm' => ['run-daily'],
+        'Data Updates' => ['dtr sts', 'reporting summaries'],
     ];
 
     // The seeded role that holds every permission. Nothing in the app can edit or delete it.
@@ -174,9 +177,9 @@ class Role extends SpatieRole
     {
         $sectionOf = [];
 
-        foreach (self::PERMISSION_SECTIONS as $section => $resources) {
-            foreach ($resources as $resource) {
-                $sectionOf[$resource] = $section;
+        foreach (self::PERMISSION_SECTIONS as $section => $keys) {
+            foreach ($keys as $key) {
+                $sectionOf[$key] = $section;
             }
         }
 
@@ -185,7 +188,7 @@ class Role extends SpatieRole
         foreach (self::permissionOptionsRaw() as $permission) {
             [$action, $resource] = array_pad(explode(' ', $permission['name'], 2), 2, '');
 
-            $tree[$sectionOf[$resource] ?? 'Other'][$resource][] = [
+            $tree[$sectionOf[$action] ?? $sectionOf[$resource] ?? 'Other'][$resource][] = [
                 'id' => $permission['id'],
                 'action' => Str::headline($action),
                 'name' => $permission['name'],
@@ -206,8 +209,10 @@ class Role extends SpatieRole
             $groups[] = [
                 'label' => $section,
                 'resources' => array_map(fn (string $resource) => [
-                    // Farm codes are initials, so they are shown in capitals.
-                    'label' => $section === 'Farms' ?strtoupper($resource) : Str::headline($resource),
+                    // A `run-<job> <farm>` row is a farm: its code is initials, so it is shown in capitals.
+                    'label' => str_starts_with($tree[$section][$resource][0]['name'], 'run-')
+                        ? strtoupper($resource)
+                        : str_replace('Dtr Sts', 'DTR STS', Str::headline($resource)),
                     'permissions' => $tree[$section][$resource],
                 ], $names),
             ];

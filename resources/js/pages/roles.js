@@ -71,6 +71,36 @@ const start = () => {
 
     const boxes = () => form.querySelectorAll('input[type="checkbox"][name="permissions[]"]');
 
+    // Each "select all" box mirrors its group: ticked, empty, or a dash for some. Locked boxes never move.
+    const free = (group) => [...group.querySelectorAll('input[name="permissions[]"]:not(:disabled)')];
+
+    const refreshPicker = () => {
+        form.querySelectorAll('[data-select-all]').forEach((all) => {
+            const inside = free(all.closest('[data-group]'));
+            const ticked = inside.filter((box) => box.checked).length;
+
+            all.disabled = inside.length === 0;
+            all.checked = ticked > 0 && ticked === inside.length;
+            all.indeterminate = ticked > 0 && ticked < inside.length;
+        });
+
+        form.querySelectorAll('[data-group-count]').forEach((count) => {
+            const inside = [...count.closest('[data-group]').querySelectorAll('input[name="permissions[]"]')];
+
+            count.textContent = `${inside.filter((box) => box.checked).length} / ${inside.length}`;
+        });
+
+        form.querySelector('[data-selected-count]').textContent = [...boxes()].filter((box) => box.checked).length;
+    };
+
+    form.addEventListener('change', (event) => {
+        if (event.target.matches('[data-select-all]')) {
+            free(event.target.closest('[data-group]')).forEach((box) => { box.checked = event.target.checked; });
+        }
+
+        refreshPicker();
+    });
+
     const open = (mode, record = null, updateUrl = null) => {
         form.reset();
         showErrors(formErrors, []);
@@ -86,6 +116,7 @@ const start = () => {
         const granted = (record?.permissions ?? []).map(Number);
 
         boxes().forEach((box) => { box.checked = granted.includes(Number(box.value)); });
+        refreshPicker();
 
         if (editing) {
             form.elements.name.value = record.name ?? '';
