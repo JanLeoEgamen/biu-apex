@@ -5,15 +5,13 @@ Updated when: every feature, fix, error resolved, or schema or permission change
 ## [Unreleased]
 
 - change (auth): users are now **invited**. Public registration (`GET /register`, `POST /register`) is removed; `POST /users` takes only email and roles and emails a sign-in link; the name is filled in on the first Google sign-in. Deploy: a working mailer.
-
+- feature: inviting a deleted user's email restores that account with the new roles; its old password, sessions and reset tokens are dropped and its schedules switched off.
 - feature: **Resend invite** on invited users (`POST /users/{id}/invite`, `create users`, 6 a minute).
 
 - change: the role form's permission picker is grouped like the sidebar (EPP Sync, Farm Planning, Daily Farm, Data Updates, replacing the single Farms section), wider and aligned, with "select all" per section and per row, a selected count, pinned section headings and a visible note about locked boxes. Each section is a card with its rows nested under it and its own count, and the list fits the screen height.
 
 - error: local XAMPP MySQL would not start (InnoDB corruption, `log sequence number ... is in the future`). Recovered at `innodb_force_recovery=6`, exported and rebuilt the data folder. Steps are in `runbook.md`. No code change.
-
 - feature: **Sign in with Google** for existing accounts (`GET /auth/google`, `GET /auth/google/callback`, package `laravel/socialite`). It never creates an account, and Google always asks which account to use. `APP_URL` must be the address the app is opened on (the callback is built from it). Deploy: `composer install`, add `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` to `.env`, `php artisan config:cache`.
-
 - feature: sync cards show each item's last run and lock while it is queued or running; the confirmation on EPP Sync and Farm Planning names the month being replaced; `GET /syncs/log` also returns `period`, `busy` and `last`.
 
 - fix: the sync history no longer replays its fade on every refresh, and now picks up a teammate's or scheduled run. The delete-account text no longer claims data is permanently deleted. Each page has its own browser tab title.

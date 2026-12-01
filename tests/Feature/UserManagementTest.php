@@ -1,8 +1,10 @@
 <?php
 
 use App\Models\Role;
+use App\Models\SyncSchedule;
 use App\Models\User;
 use App\Notifications\UserInvited;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 
@@ -168,13 +170,40 @@ test('deleting a user is a soft delete: the row stays, the roles go, sign in sto
     $this->assertGuest();
 });
 
-test('a deleted account keeps its email: it cannot be reused', function () {
+test('inviting a deleted email restores the account with only the new roles and nothing from before', function () {
+    Notification::fake();
     $admin = userWith('create users');
     $role = roleWith('editor');
-    $gone = User::factory()->create();
+    $gone = userWith('view roles');
+    $gone->forceFill(['remember_token' => 'old-cookie'])->save();
+    SyncSchedule::saveFor('some-item', true, [1], '08:00', $gone->id);
+    DB::table('sessions')->insert(['id' => 'old-session', 'user_id' => $gone->id, 'payload' => '', 'last_activity' => time()]);
+    DB::table('password_reset_tokens')->insert(['email' => $gone->email, 'token' => 'old-token']);
     User::deleteUser($gone->id);
 
-    $this->actingAs($admin)->postJson('/users', userPayload([$role], ['email' => $gone->email]))->assertJsonValidationErrors('email');
+    $this->actingAs($admin)->postJson('/users', userPayload([$role], ['email' => $gone->email]))->assertOk();
+
+    $back = User::findOrFail($gone->id);
+    expect($back->first_name)->toBe('')
+        ->and($back->remember_token)->toBeNull()
+        ->and(Hash::check('password', $back->password))->toBeFalse()
+        ->and(User::roleIdsOfUser($back->id))->toBe([$role])
+        ->and($back->can('view roles'))->toBeFalse()
+        ->and(DB::table('sessions')->where('user_id', $back->id)->exists())->toBeFalse()
+        ->and(DB::table('password_reset_tokens')->count())->toBe(0)
+        ->and((bool) DB::table('sync_schedules')->value('enabled'))->toBeFalse()
+        ->and(User::withTrashed()->where('email', $gone->email)->count())->toBe(1);
+    Notification::assertSentTo($back, UserInvited::class);
+});
+
+test('an edit cannot take a deleted account\'s email', function () {
+    $admin = userWith('edit users');
+    $role = roleWith('editor');
+    $gone = User::factory()->create();
+    $other = User::factory()->create();
+    User::deleteUser($gone->id);
+
+    $this->actingAs($admin)->putJson("/users/{$other->id}", userPayload([$role], ['email' => $gone->email]))->assertJsonValidationErrors('email');
 });
 
 test('you cannot delete yourself or a Super Admin', function () {

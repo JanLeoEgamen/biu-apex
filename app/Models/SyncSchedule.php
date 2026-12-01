@@ -42,6 +42,12 @@ class SyncSchedule
         );
     }
 
+    // Switch off everything this user set (a restored account must not restart its old schedules).
+    public static function disableFor(int $userId): void
+    {
+        DB::table(self::TABLE)->where('user_id', $userId)->update(['enabled' => false, 'updated_at' => now()]);
+    }
+
     // Take this slot. False when it was already taken, so two schedulers cannot both run it.
     public static function claim(int $scheduleId, string $slot): bool
     {

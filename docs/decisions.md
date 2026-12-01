@@ -118,3 +118,9 @@ Format: **what we chose**, **why**, **what it costs us**.
 - **Chose:** the owner asked that users be created only on `/users`, as an invitation. Public registration is removed. An invite takes an email and roles, sends a sign-in link, and the name comes from the first Google sign-in. Password sign-in stays as a fallback. This replaces the cost noted in D-018 and "names required on every form" (names are now optional on the user edit form, still required on the profile).
 - **Over:** an expiring invitation token (the sign-in itself proves who owns the address), an `invited_at` column (a blank name already says it), Google only (nobody could get in if Google sign-in broke).
 - **Cost:** "Invited" means "no name yet", so someone who signed in with a password shows it until they save their profile. The email is sent during the request, so a slow mail server makes **Send invitation** slow.
+
+## D-020 Inviting a deleted email restores the account (2026-12-01)
+
+- **Chose:** the owner asked that a deleted user can be invited again. The same row comes back as a fresh invitation (`security.md`, "Restoring a deleted account").
+- **Over:** a second row for the same email (needs a schema change and splits the run history), or restoring the old name, password and schedules (access that was removed would return unnoticed).
+- **Cost:** old runs by that person show the email until the next Google sign-in, and their schedules must be switched on again by hand.

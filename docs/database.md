@@ -6,7 +6,7 @@ MySQL (MariaDB 10.4 locally), utf8mb4. Dev DB `biu-mergepoint-sync`; tests use `
 
 | Table | Purpose | Notes |
 |---|---|---|
-| `users` | people who can sign in | `first_name`, `last_name` (both empty strings for an invited user until the first Google sign-in or a profile save; the full name is computed by `User::fullName()`, never stored), `email` (unique **including deleted rows**), `email_verified_at`, `password` (hashed), `remember_token`, `deleted_at` (soft delete: every read filters `deleted_at IS NULL`) |
+| `users` | people who can sign in | `first_name`, `last_name` (both empty strings for an invited user until the first Google sign-in or a profile save; the full name is computed by `User::fullName()`, never stored), `email` (unique **including deleted rows**; inviting a deleted one restores that row), `email_verified_at`, `password` (hashed), `remember_token`, `deleted_at` (soft delete: every read filters `deleted_at IS NULL`) |
 | `password_reset_tokens` | password reset links | keyed by `email` |
 | `sessions` | web sessions (`SESSION_DRIVER=database`) | `user_id` indexed |
 | `cache` | cache store (`CACHE_STORE=database`) | |

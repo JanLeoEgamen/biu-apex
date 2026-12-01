@@ -184,23 +184,48 @@ class User extends Authenticatable
 
     // Create a user and return their id. The query builder does not go through the model's casts,
     // so the password is hashed here. An invitation has no name or password: the name stays blank and
-    // the password is a random one nobody knows.
+    // the password is a random one nobody knows. A deleted account's email brings that account back.
     public static function createUser(array $attributes, array $roleIds): int
     {
         $now = now();
-
-        $userId = (int) DB::table(self::TABLE)->insertGetId([
+        $values = [
             'first_name' => $attributes['first_name'] ?? '',
             'last_name' => $attributes['last_name'] ?? '',
-            'email' => $attributes['email'],
             'password' => Hash::make($attributes['password'] ?? Str::random(40)),
-            'created_at' => $now,
             'updated_at' => $now,
+        ];
+
+        return DB::transaction(function () use ($attributes, $roleIds, $values, $now) {
+            $userId = (int) DB::table(self::TABLE)->where('email', $attributes['email'])->whereNotNull('deleted_at')->value('id');
+
+            if ($userId) {
+                self::restoreUser($userId, $values);
+            } else {
+                $userId = (int) DB::table(self::TABLE)->insertGetId($values + ['email' => $attributes['email'], 'created_at' => $now]);
+            }
+
+            self::syncUserRoles($userId, $roleIds);
+
+            return $userId;
+        });
+    }
+
+    // Bring a deleted account back under its old id (its run history stays), as a fresh invitation:
+    // nothing that could sign in or act as it before the deletion survives.
+    private static function restoreUser(int $userId, array $values): void
+    {
+        $email = DB::table(self::TABLE)->where('id', $userId)->value('email');
+
+        DB::table(config('session.table'))->where('user_id', $userId)->delete();
+        DB::table(config('auth.passwords.users.table'))->where('email', $email)->delete();
+        DB::table('model_has_permissions')->where('model_type', self::class)->where('model_id', $userId)->delete();
+        SyncSchedule::disableFor($userId);
+
+        DB::table(self::TABLE)->where('id', $userId)->update($values + [
+            'deleted_at' => null,
+            'email_verified_at' => null,
+            'remember_token' => null,
         ]);
-
-        self::syncUserRoles($userId, $roleIds);
-
-        return $userId;
     }
 
     // Update a user and replace their roles. A blank password keeps the stored one.

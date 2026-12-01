@@ -25,12 +25,12 @@ Open gaps, each with an ID. Updated when: a gap is found or fixed. Move fixed it
 | KI-020 | There is no notice when a sync run finishes. | Toast when an item leaves `busy` in `resources/js/pages/syncs.js`. |
 | KI-021 | Accessibility: modals have no `role="dialog"` / `aria-modal`, the user, role and schedule modals do not take focus; `text-slate-400` on white and `text-slate-500` on dark cards are below 4.5:1 contrast. | Fix in `<x-modal>` and the few text classes. |
 | KI-022 | Profile and form inputs still use Breeze's styling. | Restyle the shared input component and the profile page. |
-| KI-023 | A deleted user cannot be invited again (their email stays taken). | Decide whether inviting a deleted email should restore the account. |
 
 ## Fixed
 
 | ID | Fixed | Note |
 |---|---|---|
+| KI-023 | 2026-12-01 | Inviting a deleted user's email restores the account (`decisions.md` D-020). |
 | KI-003 | 2026-12-01 | Public registration is removed: accounts are invitations from `/users` (`decisions.md` D-019). |
 | KI-006 | 2026-11-27 | The first Super Admin no longer needs tinker: `UserSeeder` creates the owner from `SEED_OWNER_EMAIL` / `SEED_OWNER_PASSWORD` (`config/seed.php`), and promoting an existing account is `php artisan permission:assign-role "Super Admin" <user id>` (`runbook.md`). |
 | KI-009 | 2026-11-27 | `AccessGuard` now stops anyone giving a role or permission they do not hold themselves, so `edit roles` can no longer be used to promote yourself (`security.md`, "Privilege rules"). |

@@ -107,6 +107,11 @@ class UserController extends Controller implements HasMiddleware
             $request->merge(['password' => null]);
         }
 
+        // users.email is unique including deleted rows. Inviting a deleted account's email restores
+        // that account, but an edit can never take its address.
+        $uniqueEmail = Rule::unique('users', 'email');
+        $uniqueEmail = $userId ? $uniqueEmail->ignore($userId) : $uniqueEmail->whereNull('deleted_at');
+
         $rules = [
             'email' => [
                 'required',
@@ -114,8 +119,7 @@ class UserController extends Controller implements HasMiddleware
                 'lowercase',
                 'email',
                 'max:255',
-                // users.email is unique including deleted rows, so a deleted account keeps its address.
-                Rule::unique('users', 'email')->ignore($userId),
+                $uniqueEmail,
             ],
             'roles' => ['required', 'array', 'min:1', $this->rolesRule($request)],
             'roles.*' => ['integer', 'exists:roles,id'],
