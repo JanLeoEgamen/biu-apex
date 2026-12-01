@@ -4,6 +4,8 @@ Updated when: every feature, fix, error resolved, or schema or permission change
 
 ## [Unreleased]
 
+- feature: sync cards show each item's last run and lock while it is queued or running; the confirmation on EPP Sync and Farm Planning names the month being replaced; `GET /syncs/log` also returns `period`, `busy` and `last`.
+
 - fix: the sync history no longer replays its fade on every refresh, and now picks up a teammate's or scheduled run. The delete-account text no longer claims data is permanently deleted. Each page has its own browser tab title.
 
 - feature: the **Dashboard** shows runs queued or running, succeeded and failed today, schedules on, and the 8 newest runs, each only to those with `view syncs` / `view schedules`.

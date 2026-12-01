@@ -158,6 +158,44 @@ const start = () => {
     viewButtons.forEach((button) => button.addEventListener('click', () => setView(button.dataset.value)));
     setView(localStorage.getItem('log-view') === 'table' ? 'table' : 'text');
 
+    /* ---- the cards' last run --------------------------------------------- */
+
+    const STATUS_TEXT = {
+        success: 'text-emerald-600 dark:text-emerald-400',
+        failed: 'text-rose-600 dark:text-rose-400',
+        running: 'text-indigo-600 dark:text-indigo-300',
+    };
+    const periodLabel = document.querySelector('#run-period');
+    let shownState;
+
+    const paintCards = ({ busy: busyItems, last, period }) => {
+        // The server refuses a request holding any busy item, so "Both" and "Run all" lock too.
+        page.querySelectorAll('[data-run]').forEach((button) => {
+            button.disabled = JSON.parse(button.dataset.run).some((item) => busyItems.includes(item));
+        });
+
+        page.querySelectorAll('[data-last]').forEach((line) => {
+            const run = last[line.dataset.last];
+            const name = line.dataset.name ?? 'Last run';
+
+            line.textContent = name + ': ' + (run ? [run.status, run.when, run.by].join(' · ') : 'never run');
+            line.className = (line.dataset.name ? '' : 'mt-3 ') + 'text-xs ' + (STATUS_TEXT[run?.status] ?? 'text-slate-500 dark:text-slate-400');
+        });
+
+        if (periodLabel && period) {
+            periodLabel.textContent = period;
+        }
+
+        // A teammate's or a scheduled run: the history has no timer of its own running then.
+        const state = JSON.stringify([busyItems, last]);
+
+        if (shownState && state !== shownState) {
+            reload();
+        }
+
+        shownState = state;
+    };
+
     const refreshLog = async () => {
         const { ok, payload } = await load(log.dataset.endpoint);
 
@@ -169,6 +207,7 @@ const start = () => {
         if (ok) {
             paint(log, payload.text || log.dataset.empty);
             paintTable(payload.rows);
+            paintCards(payload);
         }
 
         // Cleared here, not before the request, so two overlapping calls leave one timer.

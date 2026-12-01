@@ -77,7 +77,32 @@ class SyncController extends Controller implements HasMiddleware
             'today' => $today->toDateString(),
             'yesterday' => $today->copy()->subDay()->toDateString(),
             'testMode' => MergePoint::testMode(),
+            'period' => self::period($page),
         ]);
+    }
+
+    // The month a run from this page replaces, or null where a run has no month.
+    private static function period(string $page): ?string
+    {
+        return in_array($page, ['epp', 'planning'], true) ? now(config('mergepoint.timezone'))->format('F Y') : null;
+    }
+
+    // What the cards show: each item's last run, which items cannot be queued now, and the month
+    // (so a page left open over a month end does not name the old one).
+    private function cardStatus(string $page): array
+    {
+        $items = array_keys(array_filter(SyncRun::items(), fn (array $item) => $item['page'] === $page));
+
+        return [
+            'period' => self::period($page),
+            'busy' => array_values(SyncRun::unfinishedAmong($items)),
+            'last' => SyncRun::latestPerItem($items)->map(fn (object $run) => [
+                'id' => (int) $run->id,
+                'status' => $run->status,
+                'when' => Carbon::parse($run->created_at)->setTimezone(config('mergepoint.timezone'))->format('M j H:i'),
+                'by' => trim($run->first_name.' '.$run->last_name).($run->scheduled ? ' (scheduled)' : ''),
+            ]),
+        ];
     }
 
     // The live log: one run (`?run=`), else the last 10 of a page (`?page=`, default `epp`), oldest
@@ -113,6 +138,7 @@ class SyncController extends Controller implements HasMiddleware
                 array_values(array_filter(explode("\n", $run->log))),
             ))->values(),
             'unfinished' => $runs->contains(fn (object $run) => in_array($run->status, SyncRun::UNFINISHED, true)),
+            ...($request->filled('run') ? [] : $this->cardStatus($request->input('page') ?? 'epp')),
         ]);
     }
 

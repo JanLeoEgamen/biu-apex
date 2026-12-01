@@ -22,6 +22,10 @@ Open gaps, each with an ID. Updated when: a gap is found or fixed. Move fixed it
 | KI-016 | AJAX page switching shows no loading indicator, and Back does not restore the scroll position. | Add either if pages get slow or long (`decisions.md` D-013). |
 | KI-015 | No browser tests in the repo. The AJAX pages were checked once in a real Chrome (21 checks, 2026-11-27) with a throwaway Playwright script. | Add a `tests/Browser` suite (Cucina has one: `npm run test:browser`) and run it before releases. |
 | KI-014 | Nothing warns when `PermissionSeeder` was not run after a deploy that added a permission: `Super Admin` then gets `403` on the new page. | The deploy checklist in `runbook.md` has the step. Add a check (for example in a health route or `AppServiceProvider`) comparing `Role::PERMISSIONS` with the `permissions` table if it is ever missed. |
+| KI-019 | Sync history: an expired session raises DataTables' browser `alert`, and the live log just stops updating. | Handle the table's error event and tell the person to sign in again. |
+| KI-020 | There is no notice when a sync run finishes. | Toast when an item leaves `busy` in `resources/js/pages/syncs.js`. |
+| KI-021 | Accessibility: modals have no `role="dialog"` / `aria-modal`, the user, role and schedule modals do not take focus; `text-slate-400` on white and `text-slate-500` on dark cards are below 4.5:1 contrast. | Fix in `<x-modal>` and the few text classes. |
+| KI-022 | Profile and form inputs still use Breeze's styling. | Restyle the shared input component and the profile page. |
 
 ## Fixed
 

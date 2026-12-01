@@ -40,6 +40,12 @@
                                 </button>
                             @endif
                         </div>
+                        {{-- Filled by the module from the log feed. --}}
+                        <div class="mt-3 space-y-1">
+                            @foreach ($items as $key => $item)
+                                <p data-last="{{ $key }}" data-name="{{ \Illuminate\Support\Str::after($item['label'], ' ') }}" class="text-xs"></p>
+                            @endforeach
+                        </div>
                     </section>
                 @endforeach
 
@@ -51,6 +57,7 @@
                                 {{ __('Run') }}
                             </button>
                         </div>
+                        <p data-last="{{ $key }}" class="mt-3 text-xs"></p>
                     </section>
                 @endforeach
 
@@ -73,6 +80,7 @@
                                 {{ __('Sync') }}
                             </button>
                         </div>
+                        <p data-last="{{ \App\Models\SyncRun::EGG_PURCHASE }}" class="mt-3 text-xs"></p>
                     </section>
                 @endif
 
@@ -85,6 +93,7 @@
                                 {{ __('Run') }}
                             </button>
                         </div>
+                        <p data-last="{{ \App\Models\SyncRun::DTR_STS }}" class="mt-3 text-xs"></p>
                     </section>
                 @endif
 
@@ -96,6 +105,7 @@
                                 {{ __('Refresh') }}
                             </button>
                         </div>
+                        <p data-last="{{ \App\Models\SyncRun::REFRESH }}" class="mt-3 text-xs"></p>
                     </section>
                 @endif
             </div>
@@ -168,7 +178,13 @@
             <h3 class="text-lg font-semibold text-slate-900 dark:text-white">{{ __('Run this sync?') }}</h3>
             <p id="run-subject" class="mt-2 text-sm font-semibold text-slate-800 dark:text-white"></p>
             <p class="mt-1 text-sm text-slate-500 dark:text-slate-300">
-                {{ $testMode ? __('Test mode: nothing will be sent.') : __('This changes the live farm data.') }}
+                @if ($testMode)
+                    {{ __('Test mode: nothing will be sent.') }}
+                @elseif ($period)
+                    {{ __('This replaces the live farm data for') }} <strong id="run-period">{{ $period }}</strong>.
+                @else
+                    {{ __('This changes the live farm data.') }}
+                @endif
             </p>
 
             <div id="run-errors" class="form-errors mt-4 hidden"></div>

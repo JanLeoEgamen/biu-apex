@@ -110,6 +110,19 @@ class SyncRun
             ->get();
     }
 
+    // The newest run of each of these items (an item never run is absent), keyed by item.
+    public static function latestPerItem(array $items): Collection
+    {
+        $newest = DB::table(self::TABLE)->whereIn('item', $items)->groupBy('item')->selectRaw('max(id)');
+
+        return DB::table(self::TABLE)
+            ->whereIn(self::TABLE.'.id', $newest)
+            ->join('users', 'users.id', '=', self::TABLE.'.user_id')
+            ->select([self::TABLE.'.*', 'users.first_name', 'users.last_name'])
+            ->get()
+            ->keyBy('item');
+    }
+
     // How many runs of each status were queued since `$since`, as status => count.
     public static function countByStatusSince(CarbonInterface $since): Collection
     {

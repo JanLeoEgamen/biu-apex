@@ -430,3 +430,25 @@ test('every farm item has its permission in the catalogue', function () {
         expect(Role::PERMISSIONS)->toContain($item['permission']);
     }
 });
+
+test('the page names the month it replaces, and the log feeds the cards', function () {
+    Queue::fake();
+    $this->travelTo('2026-11-30 20:00:00'); // already December in Manila
+    $this->actingAs(userWith('view syncs', 'run-white mplf'));
+
+    $this->get('/syncs')
+        ->assertSee('<strong id="run-period">December 2026</strong>', false)
+        ->assertSee('<title>EPP Sync · ', false);
+    $this->get('/syncs/daily-farm')->assertDontSee('id="run-period"', false);
+
+    $this->getJson('/syncs/log')->assertJsonPath('busy', [])->assertJsonPath('last', []);
+    run('mplf-white')->assertOk();
+
+    $this->getJson('/syncs/log')
+        ->assertJsonPath('period', 'December 2026')
+        ->assertJsonPath('busy', ['mplf-white'])
+        ->assertJsonPath('last.mplf-white.status', 'queued')
+        ->assertJsonPath('last.mplf-white.when', 'Dec 1 04:00');
+    $this->getJson('/syncs/log?page=planning')->assertJsonPath('busy', []);
+    $this->getJson('/syncs/log?run='.lastRun()->id)->assertJsonMissingPath('busy');
+});
