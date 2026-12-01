@@ -81,8 +81,8 @@ test('a colour a farm does not have is neither shown nor run', function () {
         ->assertDontSee('data-label="SPLF Brown"', false);
     run('splf-brown')->assertUnprocessable();
 
-    expect(SyncRun::items())->toHaveKeys(['mplf-brown', 'splf-white', 'vlf-white'])
-        ->not->toHaveKeys(['splf-brown', 'vlf-brown']);
+    expect(SyncRun::items())->toHaveKeys(['mplf-brown', 'splf-white', 'vlf-white', 'vlf-brown'])
+        ->not->toHaveKey('splf-brown');
     Queue::assertNothingPushed();
 });
 

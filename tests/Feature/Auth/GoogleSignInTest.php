@@ -81,7 +81,14 @@ test('the redirect goes to Google and the button is shown', function () {
         ->assertRedirectContains('accounts.google.com')
         ->assertRedirectContains('prompt=select_account')
         ->assertRedirectContains('redirect_uri='.urlencode(config('app.url').'/auth/google/callback'));
-    $this->get('/login')->assertSee('Sign in with Google');
+    $this->get('/login')->assertSee('Continue with Google');
+});
+
+test('the email form starts hidden, and open when there is an error to read', function () {
+    $this->get('/login')->assertSee('Use email and password')->assertSee('style="display: none"', false);
+
+    $this->followingRedirects()->from('/login')->post('/login', ['email' => 'nobody@example.com', 'password' => 'wrong'])
+        ->assertDontSee('Use email and password')->assertDontSee('style="display: none"', false);
 });
 
 test('Google sign-in is off without a client id', function () {
@@ -89,5 +96,5 @@ test('Google sign-in is off without a client id', function () {
 
     $this->get('/auth/google')->assertNotFound();
     $this->get('/auth/google/callback')->assertNotFound();
-    $this->get('/login')->assertDontSee('Sign in with Google');
+    $this->get('/login')->assertDontSee('Continue with Google');
 });

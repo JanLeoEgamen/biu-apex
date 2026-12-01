@@ -23,7 +23,7 @@ class UserInvited extends Notification
             ->line("You have been invited to sign in to {$app}.");
 
         if (config('services.google.client_id')) {
-            $mail->line("Open the sign-in page and choose \"Sign in with Google\" with {$notifiable->email}.");
+            $mail->line("Open the sign-in page and choose \"Continue with Google\" with {$notifiable->email}.");
         }
 
         return $mail
