@@ -45,6 +45,8 @@ Smoke test after deploying: sign in, open `GET /users` and `GET /roles`, and con
 - Time is mostly database round trips. Check the `.env` keys above, then restart the web server **and** the queue worker; changing `SESSION_DRIVER` signs everyone out once.
 - The first request after a restart or a long idle opens a new connection and takes about a second longer.
 - `php artisan serve` on Windows answers **one request at a time** (`PHP_CLI_SERVER_WORKERS` does nothing there), so DevTools shows waiting time for requests queued behind others. Apache or PHP-FPM does not.
+- To serve requests side by side on Windows, stop `artisan serve` and run, in PowerShell from the project folder, `C:\xampp\apache\bin\httpd.exe -C "Define APP $($PWD.Path.Replace('\','/'))" -f "$PWD\scripts\apache-dev.conf"` (a separate Apache on port 8000 with PHP 8.4; XAMPP's own setup is not touched; Ctrl+C stops it; errors go to `storage/logs/apache-dev.log`). Run `queue:work`, `schedule:work` and `npm run dev` as before, **not** `composer dev`, which starts `artisan serve` on the same port. For local development only.
+
 ## Syncs
 
 - **A run stays `Queued`**: no worker is running (`composer dev` starts one, or `php artisan queue:work`).
