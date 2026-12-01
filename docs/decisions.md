@@ -124,3 +124,7 @@ Format: **what we chose**, **why**, **what it costs us**.
 - **Chose:** the owner asked that a deleted user can be invited again. The same row comes back as a fresh invitation (`security.md`, "Restoring a deleted account").
 - **Over:** a second row for the same email (needs a schema change and splits the run history), or restoring the old name, password and schedules (access that was removed would return unnoticed).
 - **Cost:** old runs by that person show the email until the next Google sign-in, and their schedules must be switched on again by hand.
+
+## D-024 Retheme by redefining the accent colours (2026-12-01)
+
+The owner asked for a cooler, more futuristic colour theme. `indigo` and `violet` are redefined in `tailwind.config.js` (blue and cyan, one shade darker from 500 up for contrast) instead of renaming the classes in every view, controller and module. Cost: the class names no longer match the colours seen.

@@ -15,7 +15,6 @@ Open gaps, each with an ID. Updated when: a gap is found or fixed. Move fixed it
 | KI-011 | No automated backups, and no deploy has happened, so `runbook.md` is a derived checklist, not a tested one. | Correct the runbook after the first real deploy; schedule `mysqldump` or the host's backups. |
 | KI-007 | No audit log of who changed which role, permission or user. | Role and permission changes are security-relevant; add an activity log before real data. |
 | KI-008 | Users cannot be searched or filtered, and `GET /users` only paginates. | Add a `?search=` filter when the user count makes scrolling painful. |
-| KI-010 | The login page and layouts are themed, but `welcome.blade.php` still uses Breeze's original styling, and the `layer-tile` class is defined but unused. | Restyle the welcome page or remove it when the real landing page exists. |
 | KI-012 | No read caching. Cucina's `TableCache` / `AuthCache` / cached user provider are not ported: each request asks the database for the signed-in user's roles and permissions (Spatie caches the permission map in the `database` cache driver), and `AccessGuard` reads three small lookups once per request. | Cucina built that layer for a **remote** database (each query a network round trip). Not needed against a local MySQL; port it if the database moves off the machine and pages feel slow (`decisions.md` D-010). |
 | KI-013 | Compared with Cucina, the AJAX pages have no right-hand drawer (centered modals are used), no read-only "View" modal and no "are you sure" step before saving. | Deliberate to keep the pages lean. Add them per page if the owner wants the exact Cucina feel (`decisions.md` D-010, D-011). |
 | KI-016 | AJAX page switching shows no loading indicator, and Back does not restore the scroll position. | Add either if pages get slow or long (`decisions.md` D-013). |
@@ -30,6 +29,7 @@ Open gaps, each with an ID. Updated when: a gap is found or fixed. Move fixed it
 
 | ID | Fixed | Note |
 |---|---|---|
+| KI-010 | 2026-12-01 | The welcome page is themed and uses `layer-tile`. |
 | KI-023 | 2026-12-01 | Inviting a deleted user's email restores the account (`decisions.md` D-020). |
 | KI-003 | 2026-12-01 | Public registration is removed: accounts are invitations from `/users` (`decisions.md` D-019). |
 | KI-006 | 2026-11-27 | The first Super Admin no longer needs tinker: `UserSeeder` creates the owner from `SEED_OWNER_EMAIL` / `SEED_OWNER_PASSWORD` (`config/seed.php`), and promoting an existing account is `php artisan permission:assign-role "Super Admin" <user id>` (`runbook.md`). |

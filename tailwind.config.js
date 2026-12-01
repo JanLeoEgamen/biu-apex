@@ -1,5 +1,9 @@
+import colors from 'tailwindcss/colors';
 import defaultTheme from 'tailwindcss/defaultTheme';
 import forms from '@tailwindcss/forms';
+
+// One step darker from 500 up, so white text on the gradient buttons stays readable.
+const deeper = (shades) => ({ ...shades, 500: shades[600], 600: shades[700], 700: shades[800] });
 
 /** @type {import('tailwindcss').Config} */
 export default {
@@ -18,6 +22,13 @@ export default {
 
     theme: {
         extend: {
+            // The theme's two accents. The markup says `indigo` and `violet`; the colours are set here
+            // (electric blue and cyan), so the whole app is recoloured in one place.
+            colors: {
+                indigo: deeper(colors.blue),
+                violet: deeper(colors.cyan),
+            },
+
             fontFamily: {
                 sans: ['Poppins', ...defaultTheme.fontFamily.sans],
             },

@@ -21,8 +21,10 @@
         @vite(['resources/css/app.css', 'resources/js/app.js'])
     </head>
     <body class="font-sans text-gray-900 antialiased">
-        <div class="relative min-h-screen flex flex-col sm:justify-center items-center pt-6 sm:pt-0 app-canvas">
-            <x-theme-toggle class="absolute right-4 top-4" />
+        <div class="relative isolate overflow-hidden min-h-screen flex flex-col sm:justify-center items-center pt-6 sm:pt-0 app-canvas">
+            <x-merge-streams />
+            {{-- The toggle's own `relative` beats `absolute`, so a wrapper places it. --}}
+            <div class="absolute right-4 top-4"><x-theme-toggle /></div>
 
             <div>
                 <a href="/" class="flex items-center gap-3">
@@ -31,7 +33,7 @@
                 </a>
             </div>
 
-            <div class="w-full sm:max-w-md mt-6 px-6 py-6 layer-card animate-pop-in">
+            <div class="w-full sm:max-w-md mt-10 px-6 py-6 layer-card animate-pop-in">
                 {{ $slot }}
             </div>
         </div>

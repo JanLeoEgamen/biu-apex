@@ -4,6 +4,19 @@ Updated when: every feature, fix, error resolved, or schema or permission change
 
 ## [Unreleased]
 
+
+- change: the default logo is a merge-point emblem (three nodes flowing into one core) instead of the app name's first letter. An uploaded logo still wins. Deploy: `npm run build`.
+
+- fix: in dark mode, hovering **Log out** or **Profile** in the account menu no longer turns the row white with unreadable text, and the menu casts a dark shadow instead of a bright glow.
+
+- change: on signed-out pages the card's layers are even rings on all sides instead of stepping out top-left, with more room under the logo. Deploy: `npm run build`.
+- fix: dialogs open in the middle of the screen instead of at the top.
+
+- change: cards on signed-in pages lose the stacked layers, which collided in grids, and keep a thin edge and glow; the sync pages have tighter, even spacing. Deploy: `npm run build`.
+- change: new colour theme across the app: electric blue to cyan in place of indigo to violet, soft background glows in light and dark, and visible edges on cards and the layers behind them (D-024). Deploy: `npm run build`.
+- change: new welcome page (`GET /`) in place of Laravel's starter page: logo with animated data streams merging into it (CSS only, still for reduced motion), headline, **Log in** or **Go to dashboard**, three feature tiles and the theme toggle. Deploy: `npm run build`.
+- change: the signed-out pages (login, password reset and the rest of the guest layout) show the same data streams (`x-merge-streams`) flowing in behind the card. Deploy: `npm run build`.
+- fix: on those pages the theme toggle sat above the logo instead of top right; the component's `relative` beat the `absolute` passed to it.
 - change (auth): users are now **invited**. Public registration (`GET /register`, `POST /register`) is removed; `POST /users` takes only email and roles and emails a sign-in link; the name is filled in on the first Google sign-in. Deploy: a working mailer.
 - feature: inviting a deleted user's email restores that account with the new roles; its old password, sessions and reset tokens are dropped and its schedules switched off.
 - feature: **Resend invite** on invited users (`POST /users/{id}/invite`, `create users`, 6 a minute).

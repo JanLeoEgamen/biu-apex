@@ -4,9 +4,9 @@
 
 /*
  * "Dimensional Layering" theme (uistyleguide.com/style/dimensional-layering), softened.
- * Depth comes from stacked surfaces, not blur: two pale layers peek out behind the main card
+ * Depth comes from stacked surfaces, not blur: two pale rings surround the main card
  * and inner tiles carry a hard offset edge instead of a soft shadow. Colour is a calm
- * indigo-to-violet on a lavender-to-sky canvas. Use these classes instead of hand-writing
+ * blue-to-cyan on a canvas with soft glows (tailwind.config.js sets both accents). Use these classes instead of hand-writing
  * card markup so every page stays consistent.
  *
  * Dark mode is class based (`.dark` on <html>, set by the toggle in the top bar and remembered in
@@ -30,15 +30,31 @@
 }
 
 @layer components {
-    /* The page background: a faint lavender-to-sky wash, fixed so it does not scroll with the content. */
+    /* The page background: soft blue and cyan glows, fixed so they do not scroll with the content. */
     .app-canvas {
-        background: linear-gradient(135deg, #f8f7ff 0%, #f0f4ff 52%, #eefaf9 100%) fixed;
+        background:
+            radial-gradient(60rem 40rem at 8% 0%, rgba(59, 130, 246, 0.16), transparent 70%) fixed,
+            radial-gradient(55rem 40rem at 100% 100%, rgba(6, 182, 212, 0.18), transparent 70%) fixed,
+            #f4f8ff;
     }
 
-    /* Main surface. The stacked "layers behind" are zero-blur offset shadows, so they follow the rounded corners. */
+    /* Main surface. The "layers behind" are zero-blur spread shadows with a 1px edge each: even rings that follow the rounded corners. */
     .layer-card {
         @apply bg-white rounded-3xl transition-shadow duration-300 ease-out-soft;
-        box-shadow: -10px -10px 0 0 #e0e7ff, -20px -20px 0 0 #eef2ff, 0 30px 50px -24px rgba(79, 70, 229, 0.25);
+        box-shadow:
+            0 0 0 1px #60a5fa,
+            0 0 0 9px #dbeafe, 0 0 0 10px #93c5fd,
+            0 0 0 18px rgba(219, 234, 254, 0.6), 0 0 0 19px #bfdbfe,
+            0 30px 60px 0 rgba(6, 182, 212, 0.35);
+    }
+
+    /* Signed-in pages put many cards side by side, where the stacked layers collide: edge and glow only. */
+    #page .layer-card {
+        box-shadow: 0 0 0 1px #93c5fd, 0 18px 36px -24px rgba(6, 182, 212, 0.55);
+    }
+
+    .dark #page .layer-card {
+        box-shadow: 0 0 0 1px #1d4ed8, 0 18px 36px -24px rgba(34, 211, 238, 0.45);
     }
 
     /* Inner tile sitting on a layer-card. */
@@ -57,7 +73,7 @@
         @apply inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-br from-indigo-500 to-violet-500 px-4 py-2 text-xs font-semibold uppercase tracking-widest text-white
             transition duration-200 ease-out-soft hover:-translate-y-0.5 hover:from-indigo-600 hover:to-violet-600 active:translate-y-0 active:scale-[.97]
             focus:outline-none focus:ring-4 focus:ring-indigo-200 disabled:opacity-60 disabled:pointer-events-none;
-        box-shadow: 0 10px 22px -10px rgba(99, 102, 241, 0.7);
+        box-shadow: 0 10px 22px -10px rgba(8, 145, 178, 0.7);
     }
 
     .btn-ghost {
@@ -107,12 +123,19 @@
     }
 
     .dark .app-canvas {
-            background: linear-gradient(135deg, #0f172a 0%, #111827 55%, #0b1220 100%) fixed;
+            background:
+                radial-gradient(60rem 40rem at 8% 0%, rgba(37, 99, 235, 0.28), transparent 70%) fixed,
+                radial-gradient(55rem 40rem at 100% 100%, rgba(8, 145, 178, 0.24), transparent 70%) fixed,
+                #070d1f;
 }
 
 .dark .layer-card {
             @apply bg-slate-800;
-            box-shadow: -10px -10px 0 0 #312e81, -20px -20px 0 0 #1e1b4b, 0 30px 50px -24px rgba(0, 0, 0, 0.6);
+            box-shadow:
+                0 0 0 1px #22d3ee,
+                0 0 0 9px #172554, 0 0 0 10px #2563eb,
+                0 0 0 18px rgba(15, 28, 63, 0.7), 0 0 0 19px #1e40af,
+                0 30px 60px 0 rgba(34, 211, 238, 0.28);
 }
 
 .dark .layer-tile {
@@ -379,6 +402,21 @@
         transform: translateY(0);
     }
 }
+/* Welcome page: a short dash travelling along each stream into the merge point (the paths use pathLength="100"). */
+.merge-pulse {
+    stroke-dasharray: 3 97;
+    animation: merge-pulse 6.5s linear infinite;
+}
+
+@keyframes merge-pulse {
+    from {
+        stroke-dashoffset: 103;
+    }
+    to {
+        stroke-dashoffset: 3;
+    }
+}
+
 /* The toast stack (resources/js/ui/toast.js). */
 .toast {
     animation: toast-in 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;

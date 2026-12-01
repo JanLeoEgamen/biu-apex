@@ -40,7 +40,7 @@ Rules for anything new on a page:
 
 `resources/views/layouts/app.blade.php` wraps every signed-in page: a fixed sidebar (`layouts/sidebar.blade.php`) and the page area. Alpine state on the wrapper: `collapsed` (desktop: icons only, width animates 256px to 76px over 300ms, remembered in `localStorage` key `sidebar-collapsed`) and `mobile` (below `lg` the sidebar is a slide-in drawer opened from the top bar, with a blurred backdrop, closed by the backdrop or Escape). One round button on the sidebar's right edge collapses and expands it (desktop only), in the same place in both states. Each link is `<x-side-link>` and shows only to people who may open it (`@can('view users')`). The **top bar** (sticky, every screen size) carries, on the right, the **dark-mode button** and the **account menu**: an avatar and name that open an animated dropdown with Profile and Log out (Escape or a click outside closes it). On phones the left of the top bar holds the menu button and the brand. A new page = one more `<x-side-link>` in `sidebar.blade.php`, wrapped in `@can`. A page names its browser tab with `<x-app-layout :title="...">`.
 
-`resources/views/layouts/guest.blade.php` is the signed-out shell (login, password reset).
+`resources/views/layouts/guest.blade.php` is the signed-out shell (login, password reset), with `<x-merge-streams>` behind its card.
 
 ## Page modules (views)
 
@@ -48,7 +48,7 @@ The Users and Roles features are **one view each, nothing else**: the table, the
 
 | File | Page |
 |---|---|
-| `resources/views/welcome.blade.php` | public landing page at `GET /` |
+| `resources/views/welcome.blade.php` | public landing page at `GET /`, its own full-page markup: logo with `merge-pulse` data streams, **Log in** or **Go to dashboard**, three `layer-tile` features |
 | `resources/views/dashboard.blade.php` | `GET /dashboard`: stat tiles (queued or running, succeeded and failed today, schedules on) and a Recent runs table, each shown only with `view syncs` or `view schedules`. No module: it updates on the next visit |
 | `resources/views/auth/login.blade.php` | login, plus **Sign in with Google** when `services.google.client_id` is set |
 | `resources/views/auth/forgot-password.blade.php` | request reset link |
@@ -67,11 +67,12 @@ The Users and Roles features are **one view each, nothing else**: the table, the
 
 ## Shared components (`resources/views/components/`)
 
-- `modal` (Breeze's, restyled): Alpine, opened and closed by the window events `open-modal` / `close-modal` with the modal's `name`. It sits above the sidebar (`z-[60]`).
+- `modal` (Breeze's, restyled): Alpine, opened and closed by the window events `open-modal` / `close-modal` with the modal's `name`. It sits above the sidebar (`z-[60]`), centred on the screen.
 - `delete-confirmation-modal`: the shared "are you sure" for the AJAX pages, with fixed ids (`delete-modal-form`, `-button`, `-errors`, `-subject`) that the page modules fill in.
 - `confirm-bar`: the inline "Save these changes?" of an edit inside a modal. `confirm-modal`: the same question for plain forms, once in the app layout.
 - `toggle`: an on/off switch (a real checkbox drawn as a pill).
-- `side-link`, `brand-mark` (gradient logo tile with the app name's first letter), `theme-toggle` (the light/dark button: a sun and a moon that swap with a rotate-and-scale animation; pass placement classes).
+- `merge-streams`: the animated data streams (`merge-pulse` in `app.css`) merging at the centre of a `relative`, `isolate` parent; used by the welcome page and the guest layout.
+- `side-link`, `brand-mark` (the uploaded logo, else a gradient tile with the merge-point emblem as inline SVG), `theme-toggle` (the light/dark button: a sun and a moon that swap with a rotate-and-scale animation; pass placement classes).
 - Buttons: `primary-button`, `secondary-button`, `danger-button` (they apply `btn-primary`, `btn-ghost`, `btn-danger`), plus `text-input`, `input-label`, `input-error`, `auth-session-status`, `dropdown`, `dropdown-link`, `nav-link`, `responsive-nav-link`, `application-logo` (Breeze's; the last four are no longer used by a layout). Reuse them; do not hand-write input or button markup.
 
 ## Theme: Dimensional Layering, softened
@@ -81,10 +82,10 @@ Source: uistyleguide.com/style/dimensional-layering. Depth comes from stacked su
 | Class | Use |
 |---|---|
 | `app-canvas` | the page background: a faint lavender-to-sky-to-mint wash (`#f8f7ff` → `#f0f4ff` → `#eefaf9`), fixed |
-| `layer-card` | the main white surface: `rounded-3xl`, **two** pale-indigo layers (`#e0e7ff`, `#eef2ff`) stepping out behind the top-left edge, and a soft indigo drop shadow. Wrap every page's content in one |
-| `layer-tile` | a bordered inner tile with a hard offset edge, lifts 2px on hover (not used yet) |
-| `layer-tag` | small violet pill, used for role names |
-| `btn-primary` / `btn-ghost` / `btn-danger` | indigo-to-violet gradient, plain outline, rose gradient; they lift on hover and press in on click |
+| `layer-card` | the main white surface: `rounded-3xl` with a 1px blue edge (cyan in dark mode), **two** outlined rings evenly around it, and a soft cyan glow. Signed-in pages (inside `#page`) drop the two rings and keep the edge and glow. Wrap every page's content in one |
+| `layer-tile` | a bordered inner tile with a hard offset edge, lifts 2px on hover (welcome page) |
+| `layer-tag` | small cyan pill, used for role names |
+| `btn-primary` / `btn-ghost` / `btn-danger` | blue-to-cyan gradient, plain outline, rose gradient; they lift on hover and press in on click |
 | `row-btn`, `row-btn-edit`, `row-btn-delete` | the small pill buttons the controllers put in table rows |
 | `side-link`, `is-active` | sidebar link and its current-page state (a gradient tint and a gradient bar) |
 | `form-errors` | the soft rose box for a modal's errors |
@@ -92,7 +93,7 @@ Source: uistyleguide.com/style/dimensional-layering. Depth comes from stacked su
 | `is-cards` | set on the table's container by `ui/table.js`: the same rows laid out as cards (header row becomes the sort buttons, cells are labelled from `data-label`, first column is the title, last holds the buttons). Remembered in `localStorage` key `table-view`, one choice for every table |
 | `filter-bar`, `filter-dropdown`, `filter-toggle`, `filter-menu` | the table filters: themed Alpine dropdowns, wrapped in a bar above the table |
 
-Colour: indigo-500 to violet-500 for the one call to action and the logo, slate for text, emerald for success toasts, rose for errors and delete. **Font:** Poppins (400 to 700), loaded from `fonts.bunny.net` in both layouts' `<head>` and set as Tailwind's `sans` family, so offline it falls back to the system sans.
+Colour: electric blue to cyan for the one call to action and the logo (classes still say `indigo` and `violet`; `tailwind.config.js` sets what they look like, D-024), slate for text, emerald for success toasts, rose for errors and delete. **Font:** Poppins (400 to 700), loaded from `fonts.bunny.net` in both layouts' `<head>` and set as Tailwind's `sans` family, so offline it falls back to the system sans.
 
 **Dark mode is class based:** `tailwind.config.js` has `darkMode: 'class'`, so `dark:` classes and every `.dark …` rule in `app.css` follow the `.dark` class on `<html>`, set by the toggle and remembered in `localStorage` under `theme` (with no saved choice, the operating system's setting is used). A small script in each layout's `<head>` applies it before the first paint so a dark page never flashes light.
 
