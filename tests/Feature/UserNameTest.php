@@ -13,13 +13,9 @@ it('splits a stored name at its last space', function (string $name, array $part
     ['Owner', ['Owner', '']],
 ]);
 
-it('requires both a first and a last name', function () {
-    $this->post('/register', [
-        'first_name' => 'Only',
-        'email' => 'only@example.com',
-        'password' => 'password',
-        'password_confirmation' => 'password',
-    ])->assertSessionHasErrors('last_name');
+it('requires both a first and a last name on the profile', function () {
+    $user = User::factory()->create();
 
-    expect(User::where('email', 'only@example.com')->exists())->toBeFalse();
+    $this->actingAs($user)->patch('/profile', ['first_name' => 'Only', 'email' => $user->email])
+        ->assertSessionHasErrors('last_name');
 });

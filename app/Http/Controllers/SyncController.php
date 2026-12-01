@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\User;
 use App\Models\SyncRun;
 use App\Support\MergePoint;
 use Illuminate\Http\JsonResponse;
@@ -100,7 +101,7 @@ class SyncController extends Controller implements HasMiddleware
                 'id' => (int) $run->id,
                 'status' => $run->status,
                 'when' => Carbon::parse($run->created_at)->setTimezone(config('mergepoint.timezone'))->format('M j H:i'),
-                'by' => trim($run->first_name.' '.$run->last_name).($run->scheduled ? ' (scheduled)' : ''),
+                'by' => (User::fullName($run->first_name, $run->last_name) ?: $run->email).($run->scheduled ? ' (scheduled)' : ''),
             ]),
         ];
     }
@@ -117,7 +118,7 @@ class SyncController extends Controller implements HasMiddleware
             : SyncRun::latest(10, page: $request->input('page', 'epp'))->reverse()
         )->map(function (object $run) use ($items) {
             $run->label = $items[$run->item]['label'] ?? $run->item;
-            $run->by = trim($run->first_name.' '.$run->last_name).($run->scheduled ? ' (scheduled)' : '');
+            $run->by = (User::fullName($run->first_name, $run->last_name) ?: $run->email).($run->scheduled ? ' (scheduled)' : '');
             $run->log ??= $run->status === 'queued' ? "Waiting for the queue worker...\n" : '';
 
             return $run;
@@ -207,7 +208,7 @@ class SyncController extends Controller implements HasMiddleware
             ->skipPaging()
             ->addColumn('queued', fn (object $run) => Carbon::parse($run->created_at)->setTimezone($timezone)->format('Y-m-d H:i'))
             ->addColumn('sync', fn (object $run) => $items[$run->item]['label'] ?? $run->item)
-            ->addColumn('by', fn (object $run) => trim($run->first_name.' '.$run->last_name).($run->scheduled ? ' (scheduled)' : ''))
+            ->addColumn('by', fn (object $run) => (User::fullName($run->first_name, $run->last_name) ?: $run->email).($run->scheduled ? ' (scheduled)' : ''))
             ->addColumn('period', fn (object $run) => $run->sync_date
                 ?? ($run->item === SyncRun::REFRESH || ($items[$run->item]['page'] ?? null) === 'daily' ? '' : sprintf('%d-%02d', $run->year, $run->month)))
             ->addColumn('state', fn (object $run) => '<span class="rounded-full px-2.5 py-0.5 text-xs font-semibold '

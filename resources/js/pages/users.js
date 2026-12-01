@@ -38,7 +38,6 @@ const start = () => {
     }
 
     const method = form.querySelector('input[name="_method"]');
-    const password = form.querySelector('input[name="password"]');
 
     /* ---- table ----------------------------------------------------------- */
 
@@ -55,7 +54,13 @@ const start = () => {
     const table = makeTable(tableElement, {
         order: [[0, 'asc']],
         columns: [
-            { data: 'name', render: (value, type) => (type === 'display' ? '<span class="font-medium text-slate-800 dark:text-slate-100">' + escapeHtml(value) + '</span>' : value) },
+            {
+                data: 'name',
+                render: (value, type, row) => (type === 'display'
+                    ? '<span class="font-medium text-slate-800 dark:text-slate-100">' + escapeHtml(value) + '</span>'
+                        + (row.invited ? ' <span class="layer-tag">Invited</span>' : '')
+                    : value),
+            },
             { data: 'email', className: 'hidden sm:table-cell' },
             // Rendered by the server (chips); sorting markup would mean nothing.
             { data: 'roles', orderable: false },
@@ -79,7 +84,9 @@ const start = () => {
 
         form.action = editing ? updateUrl : form.dataset.storeUrl;
         method.disabled = !editing;
-        password.required = !editing;
+        // Inviting asks for the email and roles only.
+        form.querySelectorAll('[data-edit-only]').forEach((element) => element.classList.toggle('hidden', !editing));
+        form.querySelector('[data-create-only]').classList.toggle('hidden', editing);
         title.textContent = editing ? title.dataset.editTitle : title.dataset.createTitle;
         saveButton.textContent = editing ? saveButton.dataset.editLabel : saveButton.dataset.createLabel;
 

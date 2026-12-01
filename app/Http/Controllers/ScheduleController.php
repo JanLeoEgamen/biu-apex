@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\SyncRun;
 use App\Models\SyncSchedule;
+use App\Models\User;
 use App\Support\MergePoint;
 use App\Support\ScheduledSyncs;
 use Illuminate\Http\JsonResponse;
@@ -107,7 +108,7 @@ class ScheduleController extends Controller implements HasMiddleware
                     : 'bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-200').'">'.e($on ? __('On') : __('Off')).'</span>',
                 'days' => implode(', ', array_map(fn (int $day) => self::DAYS[$day], $days)),
                 'time' => $schedule->time ?? '',
-                'by' => $schedule ? trim($schedule->first_name.' '.$schedule->last_name) : '',
+                'by' => $schedule ? (User::fullName($schedule->first_name, $schedule->last_name) ?: $schedule->email) : '',
                 'action' => $action,
             ];
         })->values();

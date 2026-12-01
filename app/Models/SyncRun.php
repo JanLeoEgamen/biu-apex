@@ -104,7 +104,7 @@ class SyncRun
             ->when($runId, fn ($query) => $query->where(self::TABLE.'.id', $runId))
             ->when($page, fn ($query) => $query->whereIn('item', $onPage))
             ->join('users', 'users.id', '=', self::TABLE.'.user_id')
-            ->select([self::TABLE.'.*', 'users.first_name', 'users.last_name'])
+            ->select([self::TABLE.'.*', 'users.first_name', 'users.last_name', 'users.email'])
             ->orderByDesc(self::TABLE.'.id')
             ->limit($limit)
             ->get();
@@ -118,7 +118,7 @@ class SyncRun
         return DB::table(self::TABLE)
             ->whereIn(self::TABLE.'.id', $newest)
             ->join('users', 'users.id', '=', self::TABLE.'.user_id')
-            ->select([self::TABLE.'.*', 'users.first_name', 'users.last_name'])
+            ->select([self::TABLE.'.*', 'users.first_name', 'users.last_name', 'users.email'])
             ->get()
             ->keyBy('item');
     }

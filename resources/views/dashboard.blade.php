@@ -67,7 +67,7 @@
                                     <tr>
                                         <td class="px-3 py-2 font-semibold text-slate-800 dark:text-slate-100">{{ $items[$run->item]['label'] ?? $run->item }}</td>
                                         <td class="px-3 py-2"><span class="rounded-full px-2.5 py-0.5 text-xs font-semibold {{ $colours[$run->status] ?? '' }}">{{ ucfirst($run->status) }}</span></td>
-                                        <td class="px-3 py-2">{{ trim($run->first_name.' '.$run->last_name) }}{{ $run->scheduled ? ' (scheduled)' : '' }}</td>
+                                        <td class="px-3 py-2">{{ (\App\Models\User::fullName($run->first_name, $run->last_name) ?: $run->email) }}{{ $run->scheduled ? ' (scheduled)' : '' }}</td>
                                         <td class="whitespace-nowrap px-3 py-2">{{ \Illuminate\Support\Carbon::parse($run->created_at)->setTimezone(config('mergepoint.timezone'))->format('Y-m-d H:i') }}</td>
                                     </tr>
                                 @endforeach

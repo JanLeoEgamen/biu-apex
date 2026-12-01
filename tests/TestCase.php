@@ -14,6 +14,8 @@ abstract class TestCase extends BaseTestCase
         parent::setUp();
 
         Http::preventStrayRequests();
+        // Inviting a user sends mail; never through the SMTP server in .env.
+        config(['mail.default' => 'array']);
     }
 
     // RefreshDatabase drops every table, and a DB_DATABASE already set in the terminal beats the one in

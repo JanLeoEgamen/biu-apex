@@ -8,6 +8,7 @@ Updated when: auth, permissions, roles, validation, uploads, config or secrets c
 - Login is rate limited in `LoginRequest` (5 failed attempts per email+IP). Verification-link routes throttle at 6/min.
 - CSRF is on for every non-GET route (Laravel default).
 - Users are soft deleted (`users.deleted_at`). `User` uses `SoftDeletes`, so Laravel's login lookup skips a deleted account: it cannot sign in.
+- **No public registration.** An account exists only when someone with `create users` invites it on `/users` (or `db:seed` creates the owner). The invited account gets a random password nobody knows; the invitation email (`Notifications\UserInvited`) holds only a link to `/login`, no token. The person signs in with Google, or sets a password through `POST /forgot-password`.
 - Email verification is not enforced: see `known-issues.md` KI-002.
 - **Sign in with Google** (`Auth\GoogleController`, Laravel Socialite) is on only when `GOOGLE_CLIENT_ID` is set. It signs in an **existing, not deleted** account whose email equals the Google one, only if Google says the email is verified. It never creates an account or gives a role. Socialite checks the OAuth `state`; the session is regenerated. `GOOGLE_CLIENT_SECRET` lives in `.env` only. Whoever controls a Google account with a user's email can sign in as them, so keep user emails on addresses the team controls.
 
@@ -18,7 +19,7 @@ Model: users get **roles**, roles get **permissions**, controllers require a per
 | Permission | Grants |
 |---|---|
 | `view users` | `GET /users` |
-| `create users` | `GET /users/create`, `POST /users` |
+| `create users` | `POST /users` |
 | `edit users` | `GET /users/{id}/edit`, `PUT /users/{id}` (name, email, password, roles) |
 | `delete users` | `DELETE /users/{id}` |
 | `view roles` | `GET /roles` |
@@ -81,7 +82,7 @@ The logo upload accepts png, jpg, jpeg and webp up to 1024 KB and is stored on t
 
 - The owner comes from `SEED_OWNER_EMAIL` / `SEED_OWNER_PASSWORD` / `SEED_OWNER_FIRST_NAME` / `SEED_OWNER_LAST_NAME` (`config/seed.php`). No email = no owner is created; no password = a random one is printed once. No real address or password is in the code. The seeder reads `config()`, not `env()`, so cached config cannot silently drop them (run `config:cache` again after changing `.env`).
 - `test@example.com` / `password` (`Super Admin`) is created **only** when `APP_ENV` is `local` or `testing`. A server must run with `APP_ENV=production`.
-- `Super Admin` is given only to an account `UserSeeder` has just created. An address that already has an account (deleted ones included) is left untouched: registration does not prove who owns an email. `PermissionSeeder` gives no account any role.
+- `Super Admin` is given only to an account `UserSeeder` has just created. An address that already has an account (deleted ones included) is left untouched: an existing account may belong to someone else. `PermissionSeeder` gives no account any role.
 
 ## Input handling
 
@@ -101,4 +102,4 @@ Validation is inline in controllers (`$request->validate()`), and Blade escapes 
 
 ## Known weaknesses
 
-See `known-issues.md`: KI-002 (no email verification), KI-003 (open registration, new accounts have no role), KI-004 (root DB user, empty password, shared server), KI-007 (no audit log of role and permission changes), KI-012 (no caching of users, roles and permissions).
+See `known-issues.md`: KI-002 (no email verification), KI-004 (root DB user, empty password, shared server), KI-007 (no audit log of role and permission changes), KI-012 (no caching of users, roles and permissions).

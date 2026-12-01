@@ -40,7 +40,7 @@ Rules for anything new on a page:
 
 `resources/views/layouts/app.blade.php` wraps every signed-in page: a fixed sidebar (`layouts/sidebar.blade.php`) and the page area. Alpine state on the wrapper: `collapsed` (desktop: icons only, width animates 256px to 76px over 300ms, remembered in `localStorage` key `sidebar-collapsed`) and `mobile` (below `lg` the sidebar is a slide-in drawer opened from the top bar, with a blurred backdrop, closed by the backdrop or Escape). One round button on the sidebar's right edge collapses and expands it (desktop only), in the same place in both states. Each link is `<x-side-link>` and shows only to people who may open it (`@can('view users')`). The **top bar** (sticky, every screen size) carries, on the right, the **dark-mode button** and the **account menu**: an avatar and name that open an animated dropdown with Profile and Log out (Escape or a click outside closes it). On phones the left of the top bar holds the menu button and the brand. A new page = one more `<x-side-link>` in `sidebar.blade.php`, wrapped in `@can`. A page names its browser tab with `<x-app-layout :title="...">`.
 
-`resources/views/layouts/guest.blade.php` is the signed-out shell (login, register).
+`resources/views/layouts/guest.blade.php` is the signed-out shell (login, password reset).
 
 ## Page modules (views)
 
@@ -51,7 +51,6 @@ The Users and Roles features are **one view each, nothing else**: the table, the
 | `resources/views/welcome.blade.php` | public landing page at `GET /` |
 | `resources/views/dashboard.blade.php` | `GET /dashboard`: stat tiles (queued or running, succeeded and failed today, schedules on) and a Recent runs table, each shown only with `view syncs` or `view schedules`. No module: it updates on the next visit |
 | `resources/views/auth/login.blade.php` | login, plus **Sign in with Google** when `services.google.client_id` is set |
-| `resources/views/auth/register.blade.php` | registration |
 | `resources/views/auth/forgot-password.blade.php` | request reset link |
 | `resources/views/auth/reset-password.blade.php` | choose new password |
 | `resources/views/auth/verify-email.blade.php` | verification notice |
@@ -60,7 +59,7 @@ The Users and Roles features are **one view each, nothing else**: the table, the
 | `resources/views/profile/partials/update-profile-information-form.blade.php` | name and email form |
 | `resources/views/profile/partials/update-password-form.blade.php` | change password form |
 | `resources/views/profile/partials/delete-user-form.blade.php` | delete account form with confirmation modal |
-| `resources/views/users/index.blade.php` | `GET /users`: the table (name, email, role chips, Edit and Delete only on accounts you cover), the user modal (first name, last name, email, password, role boxes limited to roles you may give; your own roles show locked) and the delete confirmation |
+| `resources/views/users/index.blade.php` | `GET /users`: the table (name with an **Invited** tag while there is none, email, role chips, Edit and Delete only on accounts you cover), the user modal (**Invite user**: email and role boxes; **Edit** adds first name, last name and password; role boxes limited to roles you may give; your own roles show locked) and the delete confirmation |
 | `resources/views/roles/index.blade.php` | `GET /roles`: the table (a protected role is tagged and has no buttons), the role modal with the grouped permission picker from `Role::permissionGroups()` (section, a row per resource, a box per action, boxes you may not give disabled; the sync sections match the sidebar pages, each section is a card with its rows nested under it and its own count, sections and rows with more than one box have a "select all" box, and a total shows what is ticked) and the delete confirmation |
 | `resources/views/syncs/index.blade.php` | four pages, each with its own live log and history, a test-mode notice and the run confirmation modal, drawing only what you may run. `GET /syncs` (**EPP Sync**): a card per farm with White / Brown / Both, an Egg purchase card. `GET /syncs/daily-farm` (**Daily Farm**): the same cards, one per job. `GET /syncs/data-updates` (**Data Updates**): the DTR STS card (date box, default yesterday, `data-date-from` tells the module to send it) and the Refresh reporting summaries card. `GET /syncs/farm-planning` (**Farm Planning**): a card per farm with Run, and an All farms card with Run all. All four sidebar links under `view syncs`. Each card shows its items' last run; on EPP and Farm Planning the confirmation names the month being replaced |
 | `resources/views/schedules/index.blade.php` | `GET /schedules`: warnings (switch off, scheduler not running, test mode), one row per sync item, the Edit modal (on, days, time). Sidebar link under `view schedules` |

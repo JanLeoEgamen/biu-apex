@@ -9,12 +9,10 @@ Auth column: **guest** = signed-out only, **auth** = signed in, **verified** = s
 | Endpoint | Access | Behaviour |
 |---|---|---|
 | `GET /` | public | welcome page |
-| `GET /register` | guest | registration form |
-| `POST /register` | guest | `first_name`, `last_name`, `email` (unique), `password` + `password_confirmation`; signs in, redirects to `/dashboard`. The new account has no role |
 | `GET /login` | guest | login form |
 | `POST /login` | guest | `email`, `password`, optional `remember`; rate limited by `LoginRequest` (5 attempts). A deleted user cannot sign in |
 | `GET /auth/google` | guest | redirects to Google's sign-in; `404` when `services.google.client_id` is not set |
-| `GET /auth/google/callback` | guest | signs in the existing account with the same verified email, never creates one; otherwise back to `/login` with the reason under `email`. `404` when not set up |
+| `GET /auth/google/callback` | guest | signs in the existing account with the same verified email, never creates one, and fills in a blank name from Google; otherwise back to `/login` with the reason under `email`. `404` when not set up |
 | `GET /forgot-password` | guest | request reset link form |
 | `POST /forgot-password` | guest | `email`; sends reset link |
 | `GET /reset-password/{token}` | guest | new password form |
@@ -96,8 +94,8 @@ Every write answers one of these (`Controller::successResponse` / `errorResponse
 
 | Endpoint | Permission | Behaviour |
 |---|---|---|
-| `GET /users` | `view users` | the page (HTML). With `X-Requested-With: XMLHttpRequest` it is the **table feed**: DataTables JSON `{ data: [...] }`, one row per live user with `id`, `first_name`, `last_name`, `name` (computed full name), `email`, `role_names`, `roles` (chips HTML) and `action` (Edit / Delete buttons HTML, only those the server would accept) |
-| `POST /users` | `create users` | `first_name`, `last_name`, `email` (lowercase, unique including deleted users), `password` + `password_confirmation`, `roles[]` (**role ids**, at least one, each a role you may give) |
+| `GET /users` | `view users` | the page (HTML). With `X-Requested-With: XMLHttpRequest` it is the **table feed**: DataTables JSON `{ data: [...] }`, one row per live user with `id`, `first_name`, `last_name`, `name` (computed full name, or the email while there is none), `invited` (no name yet), `email`, `role_names`, `roles` (chips HTML) and `action` (Edit / Delete buttons HTML, only those the server would accept) |
+| `POST /users` | `create users` | an **invitation**: `email` (lowercase, unique including deleted users) and `roles[]` (**role ids**, at least one, each a role you may give). Any posted name or password is ignored. Emails the person a sign-in link; if sending fails the account is still created and `message` says so |
 | `GET /users/{id}/edit` | `edit users` | the record for the modal as JSON: `id`, `first_name`, `last_name`, `email`, `roles` (ids), `is_own` (true on your own account); never the password |
 | `PUT /users/{id}` | `edit users` | same fields as create; a blank `password` keeps the current one; `roles[]` replaces the roles. `403` if the account has access you lack. A `422` on `roles` if you send a role you may not give, or change your own roles |
 | `DELETE /users/{id}` | `delete users` | soft delete. `403` if the account has access you lack. `422` if it is your own account or a `Super Admin` |

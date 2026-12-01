@@ -2,8 +2,9 @@
 
 use App\Models\Role;
 use App\Models\User;
-use Illuminate\Support\Facades\DB;
+use App\Notifications\UserInvited;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Notification;
 
 // Users are managed over AJAX (docs/api.md): the page is one view, the table is a JSON feed, and
 // every write answers JSON ({ status, message } or a 422 with errors).
@@ -41,7 +42,8 @@ test('view users feeds the table with names and role chips but does not allow wr
     $this->actingAs($viewer)->deleteJson("/users/{$viewer->id}")->assertForbidden();
 });
 
-test('a user is created with at least one role, and the password is hashed', function () {
+test('inviting takes an email and at least one role, and emails the invitation', function () {
+    Notification::fake();
     $admin = userWith('create users');
     $role = roleWith('editor');
 
@@ -49,21 +51,39 @@ test('a user is created with at least one role, and the password is hashed', fun
     expect(User::where('email', 'new@example.com')->exists())->toBeFalse();
 
     $this->actingAs($admin)->postJson('/users', userPayload([$role]))
-        ->assertOk()->assertExactJson(['status' => 'success', 'message' => 'User created successfully.']);
+        ->assertOk()->assertExactJson(['status' => 'success', 'message' => 'Invitation sent to new@example.com.']);
 
     $created = User::where('email', 'new@example.com')->firstOrFail();
-    expect(Hash::check('password-123', $created->password))->toBeTrue()
+    // A posted name or password is ignored: nobody knows the new account's password.
+    expect(Hash::check('password-123', $created->password))->toBeFalse()
+        ->and($created->first_name)->toBe('')
+        ->and($created->name)->toBe('new@example.com')
         ->and(User::roleIdsOfUser($created->id))->toBe([$role]);
+
+    Notification::assertSentTo($created, UserInvited::class, function (UserInvited $invite) use ($created) {
+        return $invite->toMail($created)->actionUrl === route('login');
+    });
+
+    expect(rowOf(feedRows(userWith('view users'), '/users'), $created->id))
+        ->toMatchArray(['name' => 'new@example.com', 'invited' => true]);
 });
 
-test('email must be lowercase and unique, and the password confirmed', function () {
+test('the account stands when the invitation email cannot be sent', function () {
+    config(['mail.default' => 'smtp', 'mail.mailers.smtp.url' => null, 'mail.mailers.smtp.host' => '127.0.0.1', 'mail.mailers.smtp.port' => 1]);
+
+    $this->actingAs(userWith('create users'))->postJson('/users', userPayload([roleWith('editor')]))
+        ->assertOk()->assertJsonPath('message', 'User created, but the invitation email could not be sent. Ask them to open the sign-in page.');
+
+    expect(User::where('email', 'new@example.com')->exists())->toBeTrue();
+});
+
+test('email must be lowercase and unique', function () {
     $admin = userWith('create users');
     $role = roleWith('editor');
     $existing = User::factory()->create();
 
     $this->actingAs($admin)->postJson('/users', userPayload([$role], ['email' => 'Upper@Example.com']))->assertJsonValidationErrors('email');
     $this->actingAs($admin)->postJson('/users', userPayload([$role], ['email' => $existing->email]))->assertJsonValidationErrors('email');
-    $this->actingAs($admin)->postJson('/users', userPayload([$role], ['password_confirmation' => 'different']))->assertJsonValidationErrors('password');
 });
 
 test('a role id that does not exist is rejected', function () {
@@ -151,7 +171,7 @@ test('User::deleteUser refuses a Super Admin even when called directly', functio
     expect(User::deleteUser($boss->id))->toBeFalse()->and(User::existsById($boss->id))->toBeTrue();
 });
 
-test('a self-registered user can delete their own account, a Super Admin cannot', function () {
+test('a user can delete their own account, a Super Admin cannot', function () {
     seedPermissions();
     $plain = User::factory()->create();
     $boss = superAdmin();

@@ -16,7 +16,7 @@ Nothing has been deployed yet, so the deploy section is a checklist derived from
 | `MERGEPOINT_CLIENT_ID`, `MERGEPOINT_CLIENT_SECRET`, `EPP_<FARM>_GOOGLE_SHEET_ID` (six), `FARM_PLANNING_<FARM>_GOOGLE_SHEET_ID` (six), `DAILY_FARM_GOOGLE_SHEET_ID`, `MPLF_H1_10_GOOGLE_SHEET_ID`, `MPLF_H11_20_GOOGLE_SHEET_ID` | from the Apps Script properties | the same |
 | `MERGEPOINT_TEST_MODE` | `true` (nothing is sent) | only the starting value: use the **Test mode** switch in System Configuration |
 | `MERGEPOINT_TIMEZONE` | `Asia/Manila` (decides which month is synced) | the same |
-| `MAIL_MAILER` | `log` | a real mailer, needed for password resets (`POST /forgot-password`) |
+| `MAIL_MAILER` | `log` | a real mailer, needed for invitations (`POST /users`) and password resets (`POST /forgot-password`); `log` locally sends nothing |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | empty = Google sign-in off | from a Google Cloud OAuth client (Web application) whose redirect URI is `<APP_URL>/auth/google/callback` |
 | `APP_URL` | the exact address you open, for example `http://localhost:8000` | the public `https` address. Google sign-in builds its callback from it and fails if it differs |
 

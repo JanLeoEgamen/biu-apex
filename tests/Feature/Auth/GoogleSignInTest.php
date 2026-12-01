@@ -10,7 +10,7 @@ function fakeGoogle(string $email, bool $verified = true): void
 {
     Socialite::fake('google', (new GoogleUser)
         ->setRaw(['email_verified' => $verified])
-        ->map(['id' => '123', 'email' => $email]));
+        ->map(['id' => '123', 'email' => $email, 'name' => 'Ana Cruz']));
 }
 
 test('an existing account signs in with Google, whatever the case of the address', function () {
@@ -20,6 +20,26 @@ test('an existing account signs in with Google, whatever the case of the address
     $this->get('/auth/google/callback')->assertRedirect(route('dashboard', absolute: false));
 
     $this->assertAuthenticatedAs($user);
+});
+
+test('the first Google sign-in fills in an invited name, and never replaces one', function () {
+    $invited = User::factory()->create(['first_name' => '', 'last_name' => '']);
+    fakeGoogle($invited->email);
+    $this->get('/auth/google/callback');
+
+    expect($invited->fresh()->name)->toBe('Ana Cruz');
+
+    auth()->logout();
+    $named = User::factory()->create(['first_name' => 'Kept', 'last_name' => 'Name']);
+    fakeGoogle($named->email);
+    $this->get('/auth/google/callback');
+
+    expect($named->fresh()->name)->toBe('Kept Name');
+});
+
+test('there is no public registration', function () {
+    $this->get('/register')->assertNotFound();
+    $this->post('/register', ['email' => 'stranger@example.com'])->assertNotFound();
 });
 
 test('Google sign-in never creates an account', function () {

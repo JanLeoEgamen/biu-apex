@@ -4,8 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Models\Role;
 use App\Models\User;
+use App\Notifications\UserInvited;
 use App\Support\AccessGuard;
 use Closure;
+use Exception;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
@@ -96,9 +98,7 @@ class UserController extends Controller implements HasMiddleware
             $request->merge(['password' => null]);
         }
 
-        return $request->validate([
-            'first_name' => ['required', 'string', 'max:255'],
-            'last_name' => ['required', 'string', 'max:255'],
+        $rules = [
             'email' => [
                 'required',
                 'string',
@@ -108,11 +108,21 @@ class UserController extends Controller implements HasMiddleware
                 // users.email is unique including deleted rows, so a deleted account keeps its address.
                 Rule::unique('users', 'email')->ignore($userId),
             ],
-            // Required while creating, optional while editing.
-            'password' => [$userId ? 'nullable' : 'required', 'confirmed', Password::defaults()],
             'roles' => ['required', 'array', 'min:1', $this->rolesRule($request)],
             'roles.*' => ['integer', 'exists:roles,id'],
-        ], [
+        ];
+
+        // Creating is an invitation (email and roles only). Names and a password can be set when editing;
+        // blank names are allowed because an invited user has none yet.
+        if ($userId) {
+            $rules += [
+                'first_name' => ['nullable', 'string', 'max:255'],
+                'last_name' => ['nullable', 'string', 'max:255'],
+                'password' => ['nullable', 'confirmed', Password::defaults()],
+            ];
+        }
+
+        return $request->validate($rules, [
             'roles.required' => 'Pick at least one role.',
             'roles.min' => 'Pick at least one role.',
         ]);
@@ -166,9 +176,18 @@ class UserController extends Controller implements HasMiddleware
     {
         $validated = $this->validateUser($request);
 
-        User::createUser($validated, $validated['roles']);
+        $userId = User::createUser($validated, $validated['roles']);
 
-        return $this->successResponse('User created successfully.');
+        try {
+            User::findOrFail($userId)->notify(new UserInvited);
+        } catch (Exception $e) {
+            // The account stands: they can sign in without the email.
+            report($e);
+
+            return $this->successResponse('User created, but the invitation email could not be sent. Ask them to open the sign-in page.');
+        }
+
+        return $this->successResponse('Invitation sent to '.$validated['email'].'.');
     }
 
     public function update(Request $request, $id): JsonResponse

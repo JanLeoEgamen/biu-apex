@@ -9,8 +9,7 @@ Open gaps, each with an ID. Updated when: a gap is found or fixed. Move fixed it
 | KI-001 | Only part of the team's Apps Scripts is here: EPP, farm planning, daily farm and egg purchase syncs, the summary refresh and per-item schedules. There is no way to pick a past month, run all EPP farms at once (farm planning and daily farm have **Run all**), or set one schedule for many items together. The scripts' 3 minute gap between farms (farm planning, daily farm) is not built in: set each time on `/schedules`. | Ask the owner before adding any of them. |
 | KI-017 | The app and the Apps Script schedule cannot see each other, so the same sync can run twice. | After moving a schedule into the app, delete the Apps Script trigger. |
 | KI-018 | A run left `running` by a killed worker is only closed when someone presses **Stop** (after 11 silent minutes); otherwise it just stops blocking its item after 2 hours. A request already sent to MergePoint cannot be stopped at all (its API has no cancel call that this app knows of). | Add a cleanup command if dead runs pile up; ask MergePoint about cancelling. |
-| KI-002 | Email verification is not enforced. `App\Models\User` does not implement `MustVerifyEmail`, so the `verified` middleware on `GET /dashboard` lets everyone through. | Anyone can register with an email they do not own. Implement `MustVerifyEmail` and configure mail when verification matters. |
-| KI-003 | Self-registration (`GET /register`, `POST /register`) is open to the public. | Fine for a skeleton. Close it or approve new users before real data exists. New accounts get no role, so they can sign in but see only the dashboard and profile (Cucina gives sign-ups a `Customer` role; this project has no customer concept yet). |
+| KI-002 | Email verification is not enforced. `App\Models\User` does not implement `MustVerifyEmail`, so the `verified` middleware on `GET /dashboard` lets everyone through. | A user can change their profile email to an address they do not own. Implement `MustVerifyEmail` and configure mail when verification matters. |
 | KI-004 | Local MySQL (MariaDB 10.4) is shared with other projects and `.env` uses `root` with an empty password. | Acceptable for a laptop only. Use a dedicated DB user with a password anywhere else. |
 | KI-005 | No CI. The harness and tests only run locally. | Add a pipeline that runs `php scripts/harness.php`. |
 | KI-011 | No automated backups, and no deploy has happened, so `runbook.md` is a derived checklist, not a tested one. | Correct the runbook after the first real deploy; schedule `mysqldump` or the host's backups. |
@@ -26,10 +25,12 @@ Open gaps, each with an ID. Updated when: a gap is found or fixed. Move fixed it
 | KI-020 | There is no notice when a sync run finishes. | Toast when an item leaves `busy` in `resources/js/pages/syncs.js`. |
 | KI-021 | Accessibility: modals have no `role="dialog"` / `aria-modal`, the user, role and schedule modals do not take focus; `text-slate-400` on white and `text-slate-500` on dark cards are below 4.5:1 contrast. | Fix in `<x-modal>` and the few text classes. |
 | KI-022 | Profile and form inputs still use Breeze's styling. | Restyle the shared input component and the profile page. |
+| KI-023 | An invitation cannot be sent again, and a deleted user cannot be invited again (their email stays taken). | Add a **Resend invitation** row button, and decide whether inviting a deleted email should restore the account. |
 
 ## Fixed
 
 | ID | Fixed | Note |
 |---|---|---|
+| KI-003 | 2026-12-01 | Public registration is removed: accounts are invitations from `/users` (`decisions.md` D-019). |
 | KI-006 | 2026-11-27 | The first Super Admin no longer needs tinker: `UserSeeder` creates the owner from `SEED_OWNER_EMAIL` / `SEED_OWNER_PASSWORD` (`config/seed.php`), and promoting an existing account is `php artisan permission:assign-role "Super Admin" <user id>` (`runbook.md`). |
 | KI-009 | 2026-11-27 | `AccessGuard` now stops anyone giving a role or permission they do not hold themselves, so `edit roles` can no longer be used to promote yourself (`security.md`, "Privilege rules"). |

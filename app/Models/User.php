@@ -12,6 +12,7 @@ use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 use Spatie\Permission\PermissionRegistrar;
 use Spatie\Permission\Traits\HasRoles;
 
@@ -68,10 +69,10 @@ class User extends Authenticatable
         return trim($firstName.' '.$lastName);
     }
 
-    // $user->name, for display (top bar, mail).
+    // $user->name, for display (top bar, mail). An invited user has no name yet, so the email stands in.
     protected function name(): Attribute
     {
-        return Attribute::get(fn () => self::fullName((string) $this->first_name, (string) $this->last_name));
+        return Attribute::get(fn () => self::fullName((string) $this->first_name, (string) $this->last_name) ?: (string) $this->email);
     }
 
     /* -------- Reads -------- */
@@ -88,7 +89,10 @@ class User extends Authenticatable
             ->orderBy('id')
             ->get(['id', 'first_name', 'last_name', 'email'])
             ->map(function (object $user) use ($roles) {
-                $user->name = self::fullName($user->first_name, $user->last_name);
+                $name = self::fullName($user->first_name, $user->last_name);
+                // No name yet: invited, and has not signed in with Google or filled in the profile.
+                $user->invited = $name === '';
+                $user->name = $name ?: $user->email;
                 $user->role_names = $roles[$user->id] ?? [];
 
                 return $user;
@@ -179,16 +183,17 @@ class User extends Authenticatable
     /* -------- Writes -------- */
 
     // Create a user and return their id. The query builder does not go through the model's casts,
-    // so the password is hashed here.
+    // so the password is hashed here. An invitation has no name or password: the name stays blank and
+    // the password is a random one nobody knows.
     public static function createUser(array $attributes, array $roleIds): int
     {
         $now = now();
 
         $userId = (int) DB::table(self::TABLE)->insertGetId([
-            'first_name' => $attributes['first_name'],
-            'last_name' => $attributes['last_name'],
+            'first_name' => $attributes['first_name'] ?? '',
+            'last_name' => $attributes['last_name'] ?? '',
             'email' => $attributes['email'],
-            'password' => Hash::make($attributes['password']),
+            'password' => Hash::make($attributes['password'] ?? Str::random(40)),
             'created_at' => $now,
             'updated_at' => $now,
         ]);
@@ -202,8 +207,8 @@ class User extends Authenticatable
     public static function updateUser(int $userId, array $attributes, array $roleIds): int
     {
         $values = [
-            'first_name' => $attributes['first_name'],
-            'last_name' => $attributes['last_name'],
+            'first_name' => (string) ($attributes['first_name'] ?? ''),
+            'last_name' => (string) ($attributes['last_name'] ?? ''),
             'email' => $attributes['email'],
             'updated_at' => now(),
         ];

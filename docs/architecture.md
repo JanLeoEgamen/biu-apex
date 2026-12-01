@@ -43,7 +43,7 @@ Validation is inline in the controller (Breeze's pattern); only `ProfileUpdateRe
 
 ## Domain
 
-- **User**: someone who can sign in (`name`, `email`, `password`). Has one or more roles, required on every create and edit form. Managed under `/users`. Soft deleted.
+- **User**: someone who can sign in (`name`, `email`, `password`). Has one or more roles, required on every create and edit form. Created only under `/users`, as an invitation by email (no public registration); the name is blank until the first Google sign-in. Managed under `/users`. Soft deleted.
 - **Role**: a named bundle of permissions (Spatie `roles` table, guard `web`). Managed under `/roles`. Deleted for real (it has no history), but only while no live user holds it.
 - **Permission**: one capability such as `view users`. The catalogue is fixed in code; admins assign permissions to roles, they do not invent new ones. Grouped for the role form by `Role::PERMISSION_SECTIONS` (Administration, Syncs, then one section per sync page of the sidebar; a row per resource or farm, a box per action).
 - **`Super Admin`**: the one protected role. It holds every permission (the seeder re-syncs it), cannot be edited or deleted, and its accounts can only be touched by another Super Admin. No `Gate::before`: there is one way to be allowed, not two.
@@ -61,6 +61,7 @@ Validation is inline in the controller (Breeze's pattern); only `ProfileUpdateRe
 | `app/Http/Middleware` | `ApplySystemConfiguration` (saved name and logo into config) |
 | `app/Http/Requests` | Form Requests (Breeze's only) |
 | `app/Models` | `User` (Eloquent for login + static query-builder methods), `Role` (the permission catalogue and role queries), `Setting` (key => value system settings), `SyncRun` (run history, queueing and the catalogue of runnable items), `SyncSchedule` |
+| `app/Notifications` | `UserInvited`, the invitation email |
 | `app/Support/AccessGuard.php` | the one rule about handing out access |
 | `app/Support/MergePoint.php` | the outbound MergePoint API calls (token, ingest, refresh); `SyncStopped.php` is how a Stop interrupts one before it is sent |
 | `app/Support/ScheduledSyncs.php` | the every-minute scheduler pass and the master switch |

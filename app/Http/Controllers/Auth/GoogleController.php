@@ -50,6 +50,14 @@ class GoogleController extends Controller
             return $this->refuse('No account uses this Google email. Ask an administrator to add you.');
         }
 
+        // An invited user has no name yet: take Google's.
+        if ($user->first_name === '' && $user->last_name === '') {
+            $user->update([
+                'first_name' => $google->getRaw()['given_name'] ?? (string) $google->getName(),
+                'last_name' => $google->getRaw()['family_name'] ?? '',
+            ]);
+        }
+
         Auth::login($user);
 
         $request->session()->regenerate();

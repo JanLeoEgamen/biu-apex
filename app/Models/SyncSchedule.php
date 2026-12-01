@@ -15,7 +15,7 @@ class SyncSchedule
     {
         return DB::table(self::TABLE)
             ->join('users', 'users.id', '=', self::TABLE.'.user_id')
-            ->select([self::TABLE.'.*', 'users.first_name', 'users.last_name'])
+            ->select([self::TABLE.'.*', 'users.first_name', 'users.last_name', 'users.email'])
             ->get()
             ->keyBy('item');
     }

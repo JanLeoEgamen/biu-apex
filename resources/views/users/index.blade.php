@@ -10,7 +10,7 @@
             @can('create users')
                 <button type="button" id="add-user" class="btn-primary">
                     <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4"><path stroke-linecap="round" d="M12 5v14M5 12h14"/></svg>
-                    {{ __('New user') }}
+                    {{ __('Invite user') }}
                 </button>
             @endcan
         </div>
@@ -39,18 +39,19 @@
             @csrf
             <input type="hidden" name="_method" value="PUT" disabled>
 
-            <h3 id="user-modal-title" data-create-title="{{ __('New user') }}" data-edit-title="{{ __('Edit user') }}"
-                class="text-xl font-bold text-slate-800 dark:text-white">{{ __('New user') }}</h3>
+            <h3 id="user-modal-title" data-create-title="{{ __('Invite user') }}" data-edit-title="{{ __('Edit user') }}"
+                class="text-xl font-bold text-slate-800 dark:text-white">{{ __('Invite user') }}</h3>
+            <p data-create-only class="mt-1 text-sm text-slate-500 dark:text-slate-400">{{ __('They get an email inviting them to sign in. Their name is filled in the first time they sign in with Google.') }}</p>
 
             <div class="mt-5 space-y-4">
-                <div class="grid gap-4 sm:grid-cols-2">
+                <div data-edit-only class="grid gap-4 sm:grid-cols-2">
                     <div>
                         <x-input-label for="user-first-name" :value="__('First name')" />
-                        <x-text-input id="user-first-name" name="first_name" type="text" class="mt-1 block w-full" autocomplete="off" required />
+                        <x-text-input id="user-first-name" name="first_name" type="text" class="mt-1 block w-full" autocomplete="off" />
                     </div>
                     <div>
                         <x-input-label for="user-last-name" :value="__('Last name')" />
-                        <x-text-input id="user-last-name" name="last_name" type="text" class="mt-1 block w-full" autocomplete="off" required />
+                        <x-text-input id="user-last-name" name="last_name" type="text" class="mt-1 block w-full" autocomplete="off" />
                     </div>
                 </div>
 
@@ -59,11 +60,11 @@
                     <x-text-input id="user-email" name="email" type="email" class="mt-1 block w-full" autocomplete="off" required />
                 </div>
 
-                <div class="grid gap-4 sm:grid-cols-2">
+                <div data-edit-only class="grid gap-4 sm:grid-cols-2">
                     <div>
                         <x-input-label for="user-password" :value="__('Password')" />
                         <x-text-input id="user-password" name="password" type="password" class="mt-1 block w-full" autocomplete="new-password" />
-                        <p class="mt-1 text-xs text-slate-400">{{ __('When editing, leave blank to keep the current one.') }}</p>
+                        <p class="mt-1 text-xs text-slate-400">{{ __('Leave blank to keep the current one.') }}</p>
                     </div>
                     <div>
                         <x-input-label for="user-password-confirmation" :value="__('Confirm password')" />
@@ -93,7 +94,7 @@
             <div data-form-actions class="mt-6 flex justify-end gap-3">
                 <button type="button" class="btn-ghost" x-on:click="show = false">{{ __('Cancel') }}</button>
                 <button type="submit" id="user-save" class="btn-primary" data-loading-label="{{ __('Saving...') }}"
-                        data-create-label="{{ __('Create user') }}" data-edit-label="{{ __('Save changes') }}">{{ __('Create user') }}</button>
+                        data-create-label="{{ __('Send invitation') }}" data-edit-label="{{ __('Save changes') }}">{{ __('Send invitation') }}</button>
             </div>
 
             <x-confirm-bar />
