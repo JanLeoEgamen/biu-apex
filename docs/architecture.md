@@ -11,10 +11,12 @@ The users, roles and permissions part follows the architecture of the owner's ot
 - `spatie/laravel-permission` 8 for roles and permissions (`HasRoles` on `User`, guard `web`, teams off). Its `Role` model is replaced by `App\Models\Role` (`config/permission.php`).
 - `laravel/socialite` for **Sign in with Google**, existing accounts only (`decisions.md` D-018).
 - Pest 4 for tests. Pint for formatting.
-- Session, cache and queue all use the `database` driver (tables `sessions`, `cache`, `jobs`).
+- Sessions and cache use the `file` driver (no database round trip); the queue uses `database` (table `jobs`).
 - `yajra/laravel-datatables-oracle` (the server side of the AJAX tables) and `datatables.net` + `datatables.net-dt` (the browser side). Users and roles are AJAX pages with modals; see `decisions.md` D-011.
 
 ## Request flow
+
+Against a database on another machine, **each query is a network round trip**, so count queries, not PHP time. Settings are read from the cache (`Setting::values()`; `Setting::fresh()` only where stale would be wrong, such as test mode), and the signed-in user costs no query (`decisions.md` D-025).
 
 ```
 Route (routes/web.php, group: auth)
@@ -60,6 +62,7 @@ Validation is inline in the controller (Breeze's pattern); only `ProfileUpdateRe
 |---|---|
 | `app/Http/Controllers` | resource controllers (`Auth/` is Breeze's), each with `middleware()` |
 | `app/Http/Middleware` | `ApplySystemConfiguration` (saved name and logo into config) |
+| `app/Auth` | `CachedUserProvider`: the signed-in user, roles and permissions served from the cache until a write changes them |
 | `app/Http/Requests` | Form Requests (Breeze's only) |
 | `app/Models` | `User` (Eloquent for login + static query-builder methods), `Role` (the permission catalogue and role queries), `Setting` (key => value system settings), `SyncRun` (run history, queueing and the catalogue of runnable items), `SyncSchedule` |
 | `app/Notifications` | `UserInvited`, the invitation email |

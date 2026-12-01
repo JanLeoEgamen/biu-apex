@@ -24,6 +24,10 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
 
         $middleware->web(append: ApplySystemConfiguration::class);
+
+        // Signs out a session whose account password has changed since (a restored account gets a new
+        // one). Needed because file sessions cannot be deleted by user the way the table rows can.
+        $middleware->authenticateSessions();
     })
     ->withExceptions(function (Exceptions $exceptions) {
         //

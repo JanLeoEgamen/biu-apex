@@ -12,7 +12,10 @@ Nothing has been deployed yet, so the deploy section is a checklist derived from
 | `APP_DEBUG` | `true` | **`false`**, or error pages leak config and stack traces |
 | `APP_KEY` | `php artisan key:generate` | generate once, keep stable; changing it logs everyone out and breaks encrypted data |
 | `DB_*` | root, empty password on a shared local server | a dedicated DB user with a password and only this database (KI-004) |
-| `SESSION_DRIVER`, `CACHE_STORE`, `QUEUE_CONNECTION` | `database` | `database` works; **a queue worker must be running**, or syncs stay `Queued` |
+| `SESSION_DRIVER`, `CACHE_STORE` | `file` | `file` on one machine; keep `database` if several machines share the database. The web server and the scheduler / worker users must both be able to write `storage/framework` |
+| `QUEUE_CONNECTION` | `database` | **a queue worker must be running**, or syncs stay `Queued` |
+| `DB_PERSISTENT`, `DB_EMULATE_PREPARES` | `true` only when the database is on another machine | same advice: with the database on the same host they gain little |
+| `AUTH_CACHE_TTL` | unset (300) | `0` if several machines share the database |
 | `MERGEPOINT_CLIENT_ID`, `MERGEPOINT_CLIENT_SECRET`, `EPP_<FARM>_GOOGLE_SHEET_ID` (six), `FARM_PLANNING_<FARM>_GOOGLE_SHEET_ID` (six), `DAILY_FARM_GOOGLE_SHEET_ID`, `MPLF_H1_10_GOOGLE_SHEET_ID`, `MPLF_H11_20_GOOGLE_SHEET_ID` | from the Apps Script properties | the same |
 | `MERGEPOINT_TEST_MODE` | `true` (nothing is sent) | only the starting value: use the **Test mode** switch in System Configuration |
 | `MERGEPOINT_TIMEZONE` | `Asia/Manila` (decides which month is synced) | the same |
@@ -34,6 +37,11 @@ Run in this order. Take a database backup first (below).
 
 Smoke test after deploying: sign in, open `GET /users` and `GET /roles`, and confirm a user with no role gets `403` on both.
 
+## Slow pages
+
+- Time is mostly database round trips. Check the `.env` keys above, then restart the web server **and** the queue worker; changing `SESSION_DRIVER` signs everyone out once.
+- The first request after a restart or a long idle opens a new connection and takes about a second longer.
+- `php artisan serve` on Windows answers **one request at a time** (`PHP_CLI_SERVER_WORKERS` does nothing there), so DevTools shows waiting time for requests queued behind others. Apache or PHP-FPM does not.
 ## Syncs
 
 - **A run stays `Queued`**: no worker is running (`composer dev` starts one, or `php artisan queue:work`).

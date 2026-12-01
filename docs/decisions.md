@@ -147,3 +147,10 @@ Format: **what we chose**, **why**, **what it costs us**.
 ## D-024 Retheme by redefining the accent colours (2026-12-01)
 
 The owner asked for a cooler, more futuristic colour theme. `indigo` and `violet` are redefined in `tailwind.config.js` (blue and cyan, one shade darker from 500 up for contrast) instead of renaming the classes in every view, controller and module. Cost: the class names no longer match the colours seen.
+
+## D-025 Cut database round trips, as Cucina does (2026-12-01)
+
+The owner tests against a remote database to see real latency: pages took seconds. Ported from Cucina: file sessions and cache, the cached signed-in user, cached settings, persistent connections with the connection setup sent once, and `.htaccess` compression. Added beyond Cucina: emulated prepares (one trip per query instead of two), because the owner wants milliseconds.
+
+- **Over:** porting Cucina's whole `TableCache`. The sync log and history are written by the worker and watched live, and the other pages already answer under a second.
+- **Cost:** the caches are per machine (a write elsewhere is seen after at most 5 minutes for access, 10 for settings; test mode is always read fresh), and a password change now signs out that account's sessions.

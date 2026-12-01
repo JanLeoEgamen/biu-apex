@@ -60,3 +60,6 @@ Standing permission from the owner: add any other doc under `docs/` that would h
 - **Editing a stronger account**: `edit users` can set a password, so it would equal the stronger account's access. Every action that takes a user `{id}` must call `AccessGuard::coversUser()` before it validates or writes.
 - **`DELETE /users/{id}` matched `/users/{id}/edit` in a test**: a URL is a prefix of its edit URL. Assert the form's `action="..."` instead of the bare URL.
 - **`RefreshDatabase` wiped the dev DB**: `phpunit.xml` had no `DB_DATABASE`, so tests used `.env`. Fixed by pinning `biu-mergepoint-sync_test` in `phpunit.xml`.
+- **Tests try to reach a remote database**: `phpunit.xml` pins only `DB_DATABASE`, so host and login come from `.env`. When `.env` points at a remote server, run tests with `DB_HOST=127.0.0.1 DB_USERNAME=root DB_PASSWORD=` (your local values) set in the terminal.
+- **Pages take seconds / tests hit the remote server**: with a remote `DB_HOST` every query is a round trip (see "Slow pages" in `docs/runbook.md`), and tests use that host too. Run them with `DB_HOST=127.0.0.1 DB_USERNAME=root DB_PASSWORD=` set.
+- **A session or setting looks stale**: the signed-in user and settings are cached; a row edited by hand shows after the TTL or `php artisan cache:clear`.

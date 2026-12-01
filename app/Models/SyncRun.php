@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Jobs\RunSync;
 use Carbon\CarbonInterface;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -158,12 +159,17 @@ class SyncRun
     // Dead runs are closed first, so opening a sync page or running again clears them.
     public static function unfinishedAmong(array $items): array
     {
-        self::closeDead();
+        // One read of the few unfinished runs: the update is only sent when one of them is dead.
+        $open = DB::table(self::TABLE)->whereIn('status', self::UNFINISHED)->get(['item', 'status', 'created_at', 'updated_at']);
+        $silentSince = now()->subMinutes(self::SILENT_MINUTES);
+        $dead = fn (object $run) => $run->status !== 'queued' && Carbon::parse($run->updated_at)->lt($silentSince);
 
-        return DB::table(self::TABLE)
-            ->whereIn('item', $items)
-            ->whereIn('status', self::UNFINISHED)
-            ->where('created_at', '>', now()->subHours(2))
+        if ($open->contains($dead)) {
+            self::closeDead();
+        }
+
+        return $open->reject($dead)
+            ->filter(fn (object $run) => in_array($run->item, $items, true) && Carbon::parse($run->created_at)->gt(now()->subHours(2)))
             ->pluck('item')
             ->all();
     }

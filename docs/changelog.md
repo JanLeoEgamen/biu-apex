@@ -4,6 +4,8 @@ Updated when: every feature, fix, error resolved, or schema or permission change
 
 ## [Unreleased]
 
+- change: **requests answer in milliseconds against a remote database** (D-025, ported from Cucina). Root cause of 8 s page loads: every query was a network round trip (about 195 ms each way here) and a page made 7 to 12 of them, two trips each, on a new connection every time. Now: sessions and cache in files, the signed-in user with roles and permissions cached, settings cached, optional kept-open connection (`DB_PERSISTENT`) and one trip per query (`DB_EMULATE_PREPARES`), `AccessGuard` asks nothing extra for a Super Admin, one read fewer in the sync status check, and Apache compression and asset caching in `public/.htaccess`. Measured against the remote database, inside the app: sync pages 7 queries to 1 (about 220 ms), live log 9 to 3 (540 ms), dashboard 12 to 4 (780 ms), users and roles pages about 400 ms; add about 175 ms per request for the kept connection's check. Deploy: set the four `.env` keys (`runbook.md`), restart the web server and queue worker; everyone signs in once more.
+- security: a session now ends when its account's password changes (`AuthenticateSession`), which keeps a restored account's old sessions out now that sessions are files.
 
 - feature: error pages in the app's theme (light and dark, saved name and logo) with **Go back** and **Go home**, for every 4xx and 5xx status. Deploy: `npm run build`.
 

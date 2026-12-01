@@ -86,11 +86,13 @@ class UserController extends Controller implements HasMiddleware
                 ->toJson();
         }
 
+        $roles = Role::options();
+
         return view('users.index', [
             // The Role filter lists every role, in use or not.
-            'roleNames' => array_column(Role::options(), 'name'),
+            'roleNames' => array_column($roles, 'name'),
             // The role boxes in the modal: only roles you may give.
-            'grantableRoles' => $guard->grantableRoles(Role::options()),
+            'grantableRoles' => $guard->grantableRoles($roles),
         ]);
     }
 
@@ -257,6 +259,10 @@ class UserController extends Controller implements HasMiddleware
 
         User::updateUser((int) $id, $validated, $validated['roles']);
 
+        // Your own password: reload, or the session keeps the old hash and the next request signs you out.
+        if ((int) $id === (int) $request->user()->id) {
+            $request->user()->refresh();
+        }
 
         $changes = AuditLog::diff($before, User::auditSnapshot((int) $id));
 
