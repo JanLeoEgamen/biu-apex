@@ -174,6 +174,12 @@ export function makeTable(element, options = {}, filters = []) {
 
             return false;
         }
+
+        // reload() aborts the request still in flight, which DataTables reports as "Invalid JSON".
+        // shortcut: a dropped connection is status 0 too and now keeps the old rows silently.
+        if (xhr?.status === 0) {
+            return false;
+        }
     });
 
     // AJAX navigation removes the page without a reload; destroy() also aborts a request in flight.

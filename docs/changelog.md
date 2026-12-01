@@ -4,6 +4,8 @@ Updated when: every feature, fix, error resolved, or schema or permission change
 
 ## [Unreleased]
 
+- fix: a "DataTables warning: ... Invalid JSON response" popup while a sync changed status. Two history reloads overlapped (the 5 s timer and the live log poll), the newer one aborted the older, and DataTables 3 reports an abort as invalid JSON. `ui/table.js` now ignores status `0` for every table. Deploy: `npm run build`.
+
 - feature: opt-in `Server-Timing` header (`SERVER_TIMING=true`, ported from Cucina), in ms, for people with `view audit logs`; slow after-response work is logged.
 
 - fix: page loads of 1 to 2 s on a Windows machine although each page takes less: `php artisan serve` answers one request at a time there, so a click waited behind the previous page's table or log request. Added `scripts/apache-dev.conf`, an optional separate Apache (PHP 8.4) for local use (`runbook.md`, "Slow pages").
