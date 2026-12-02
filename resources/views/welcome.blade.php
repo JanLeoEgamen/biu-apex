@@ -35,8 +35,8 @@
                 </div>
 
                 <h1 class="mt-10 animate-fade-up text-3xl font-bold text-slate-900 dark:text-white sm:text-5xl">
-                    {{ __('Your sheets,') }}
-                    <span class="bg-gradient-to-r from-indigo-500 to-violet-500 bg-clip-text text-transparent">{{ __('merged in one click') }}</span>
+                    {{ __('Your data,') }}
+                    <span class="bg-gradient-to-r from-indigo-500 to-violet-500 bg-clip-text text-transparent">{{ __('exchanged in one click') }}</span>
                 </h1>
                 <p class="mt-4 max-w-xl animate-fade-up text-slate-600 [animation-delay:80ms] dark:text-slate-300">
                     {{ __('Send farm data into MergePoint and follow every run from one place.') }}

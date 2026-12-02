@@ -5,7 +5,7 @@
         'epp' => [__('EPP Sync'), __('Send the EPP sheets to MergePoint. A sync replaces this month\'s rows.')],
         'planning' => [__('Farm Planning'), __('Send the farm planning sheets to MergePoint. A sync replaces this month\'s rows.')],
         'daily' => [__('Daily Farm'), __('Send the daily farm operations sheets to MergePoint.')],
-        'updates' => [__('Data Updates'),__('Update the DTR STS data and refresh the reporting summaries in MergePoint.')],
+        'updates' => [__('MergePoint Data Updates'),__('Update the DTR STS data and refresh the reporting summaries in MergePoint.')],
     ][$page];
 @endphp
 <x-app-layout :title="$title">
@@ -60,7 +60,7 @@
 
                         @if ($canUpdateDtr)
                             <section class="py-3">
-                                <h3 class="text-sm font-bold text-slate-800 dark:text-slate-100">{{ __('DTR STS') }}</h3>
+                                <h3 class="text-sm font-bold text-slate-800 dark:text-slate-100">{{ __('MergePoint DTR STS') }}</h3>
                                 <div class="mt-2 flex items-center justify-between gap-2">
                                     <x-text-input type="date" id="dtr-date" :value="$yesterday" :max="$today" aria-label="{{ __('DTR STS date') }}" class="text-sm dark:[color-scheme:dark]" />
                                     <button type="button" class="btn-primary shrink-0" data-run="{{ json_encode([\App\Models\SyncRun::DTR_STS]) }}" data-label="{{ __('DTR STS update') }}" data-date-from="#dtr-date">
