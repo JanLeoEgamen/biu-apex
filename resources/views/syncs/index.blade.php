@@ -5,7 +5,7 @@
         'epp' => [__('EPP Sync'), __('Send the EPP sheets to MergePoint. A sync replaces this month\'s rows.')],
         'planning' => [__('Farm Planning'), __('Send the farm planning sheets to MergePoint. A sync replaces this month\'s rows.')],
         'daily' => [__('Daily Farm'), __('Send the daily farm operations sheets to MergePoint.')],
-        'updates' => [__('Data Updates'),__('Update the DTR STS data and refresh the reporting summaries in MergePoint.')],
+        'updates' => [__('MergePoint Data Updates'),__('Update the DTR STS data and refresh the reporting summaries in MergePoint.')],
     ][$page];
 @endphp
 <x-app-layout :title="$title">
@@ -14,7 +14,7 @@
         <p class="mt-1 text-sm text-slate-500">{{ $subtitle }}</p>
     </x-slot>
 
-    <div id="syncs-page" class="mx-auto max-w-7xl space-y-6 px-6 pb-12 pt-6 lg:px-8">
+    <div id="syncs-page" class="mx-auto max-w-7xl space-y-6 px-4 pb-12 pt-6 sm:px-6 lg:px-8">
         @if ($testMode)
             <div class="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-700 dark:bg-amber-900/30 dark:text-amber-200">
                 {{ __('Test mode is on: runs are recorded but nothing is sent to MergePoint.') }}
@@ -60,7 +60,7 @@
 
                         @if ($canUpdateDtr)
                             <section class="py-3">
-                                <h3 class="text-sm font-bold text-slate-800 dark:text-slate-100">{{ __('DTR STS') }}</h3>
+                                <h3 class="text-sm font-bold text-slate-800 dark:text-slate-100">{{ __('MergePoint DTR STS') }}</h3>
                                 <div class="mt-2 flex items-center justify-between gap-2">
                                     <x-text-input type="date" id="dtr-date" :value="$yesterday" :max="$today" aria-label="{{ __('DTR STS date') }}" class="text-sm dark:[color-scheme:dark]" />
                                     <button type="button" class="btn-primary shrink-0" data-run="{{ json_encode([\App\Models\SyncRun::DTR_STS]) }}" data-label="{{ __('DTR STS update') }}" data-date-from="#dtr-date">
@@ -154,7 +154,7 @@
                 </div>
             </div>
 
-            <div class="layer-card p-4 sm:p-6 [&_.dt-layout-table]:overflow-x-auto [&_.dt-layout-table]:overflow-y-hidden">
+            <div class="layer-card p-4 sm:p-6">
                 <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
                     <h3 class="text-lg font-bold text-slate-800 dark:text-slate-100">{{ __('History') }}</h3>
                     <div id="syncs-table-view"></div>

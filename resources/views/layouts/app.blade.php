@@ -39,9 +39,9 @@
                     <button type="button" x-on:click="mobile = true" class="rounded-xl p-2 text-slate-600 transition hover:bg-indigo-50 active:scale-95 lg:hidden dark:text-slate-300 dark:hover:bg-slate-700" aria-label="{{ __('Open menu') }}">
                         <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5"/></svg>
                     </button>
-                    <div class="flex items-center gap-2 lg:hidden">
-                        <x-brand-mark class="h-8 w-8 text-sm" />
-                        <span class="font-semibold text-slate-800 dark:text-slate-100">{{ config('app.name') }}</span>
+                    <div class="flex min-w-0 items-center gap-2 lg:hidden">
+                        <x-brand-mark class="h-8 w-8 shrink-0 text-sm" />
+                        <span class="line-clamp-2 text-sm font-semibold leading-tight text-slate-800 dark:text-slate-100">{{ config('app.name') }}</span>
                     </div>
 
                     <x-theme-toggle class="ms-auto" />
@@ -54,8 +54,8 @@
                                 {{ \Illuminate\Support\Str::upper(\Illuminate\Support\Str::substr(Auth::user()->name, 0, 1)) }}
                             </span>
                             <span class="hidden text-left sm:block">
-                                <span class="block max-w-[10rem] truncate text-sm font-semibold leading-tight text-slate-800 dark:text-slate-100">{{ Auth::user()->name }}</span>
-                                <span class="block max-w-[10rem] truncate text-xs leading-tight text-slate-500">{{ Auth::user()->email }}</span>
+                                <span class="block max-w-[16rem] truncate text-sm font-semibold leading-tight text-slate-800 dark:text-slate-100">{{ Auth::user()->name }}</span>
+                                <span class="block max-w-[16rem] truncate text-xs leading-tight text-slate-500">{{ Auth::user()->email }}</span>
                             </span>
                             <svg class="h-4 w-4 shrink-0 text-slate-400 transition-transform duration-200" :class="open ? 'rotate-180' : ''" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
                         </button>

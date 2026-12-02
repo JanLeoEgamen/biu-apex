@@ -2,7 +2,7 @@
      the Add/Edit modal and the delete confirmation. Behaviour: resources/js/pages/users.js. --}}
 <x-app-layout :title="__('Users')">
     <x-slot name="header">
-        <div class="flex items-center justify-between gap-4">
+        <div class="flex flex-wrap items-center justify-between gap-4">
             <div>
                 <h2 class="text-2xl font-bold tracking-tight text-slate-800 dark:text-slate-100">{{ __('Users') }}</h2>
                 <p class="mt-1 text-sm text-slate-500">{{ __('Who can sign in, and the roles that decide what they can do.') }}</p>
@@ -16,7 +16,7 @@
         </div>
     </x-slot>
 
-    <div class="mx-auto max-w-7xl px-6 pb-12 pt-2 lg:px-8">
+    <div class="mx-auto max-w-7xl px-4 pb-12 pt-2 sm:px-6 lg:px-8">
         <div class="layer-card p-4 sm:p-6">
             {{-- Rows come from this route's AJAX response; `data-endpoint` is read by pages/users.js. --}}
             <table id="users-table" data-endpoint="{{ route('users.index') }}" data-filter-roles="{{ json_encode($roleNames) }}" class="w-full">

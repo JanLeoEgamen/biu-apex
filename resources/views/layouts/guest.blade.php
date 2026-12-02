@@ -21,15 +21,15 @@
         @vite(['resources/css/app.css', 'resources/js/app.js'])
     </head>
     <body class="font-sans text-gray-900 antialiased">
-        <div class="relative isolate overflow-hidden min-h-screen flex flex-col sm:justify-center items-center pt-6 sm:pt-0 app-canvas">
+        <div class="relative isolate overflow-hidden min-h-screen flex flex-col sm:justify-center items-center px-6 pt-20 pb-8 sm:py-20 app-canvas">
             <x-merge-streams />
             {{-- The toggle's own `relative` beats `absolute`, so a wrapper places it. --}}
             <div class="absolute right-4 top-4"><x-theme-toggle /></div>
 
             <div>
                 <a href="/" class="flex items-center gap-3">
-                    <x-brand-mark class="h-14 w-14 text-2xl" />
-                    <span class="text-2xl font-bold text-gray-900 dark:text-gray-100">{{ config('app.name') }}</span>
+                    <x-brand-mark class="h-14 w-14 shrink-0 text-2xl" />
+                    <span class="text-lg font-bold text-gray-900 sm:text-2xl dark:text-gray-100">{{ config('app.name') }}</span>
                 </a>
             </div>
 

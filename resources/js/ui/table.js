@@ -174,7 +174,8 @@ export function makeTable(element, options = {}, filters = []) {
                 const bar = document.createElement('div');
                 // Card view is the same rows restyled (app.css), so one saved choice covers every table.
                 const setView = (view) => api.table().container().classList.toggle('is-cards', view === 'cards');
-                const view = localStorage.getItem('table-view') === 'cards' ? 'cards' : 'table';
+                const phone = window.matchMedia('(max-width: 639px)').matches;
+                const view = localStorage.getItem('table-view') ?? (phone ? 'cards' : 'table');
 
                 bar.className = 'filter-bar';
                 setView(view);

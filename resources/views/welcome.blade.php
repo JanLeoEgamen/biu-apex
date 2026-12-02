@@ -21,7 +21,7 @@
     <body class="font-sans antialiased">
         {{-- `isolate` keeps the -z-10 stream drawing above this background. --}}
         <div class="app-canvas isolate flex min-h-screen flex-col overflow-hidden">
-            <header class="mx-auto flex w-full max-w-5xl items-center justify-between px-6 py-4">
+            <header class="mx-auto flex w-full max-w-5xl items-center justify-between gap-4 px-6 py-4">
                 <span class="text-sm font-semibold text-slate-900 dark:text-slate-100">{{ config('app.name') }}</span>
                 <x-theme-toggle />
             </header>
@@ -35,8 +35,8 @@
                 </div>
 
                 <h1 class="mt-10 animate-fade-up text-3xl font-bold text-slate-900 dark:text-white sm:text-5xl">
-                    {{ __('Your sheets,') }}
-                    <span class="bg-gradient-to-r from-indigo-500 to-violet-500 bg-clip-text text-transparent">{{ __('merged in one click') }}</span>
+                    {{ __('Your data,') }}
+                    <span class="bg-gradient-to-r from-indigo-500 to-violet-500 bg-clip-text text-transparent">{{ __('exchanged in one click') }}</span>
                 </h1>
                 <p class="mt-4 max-w-xl animate-fade-up text-slate-600 [animation-delay:80ms] dark:text-slate-300">
                     {{ __('Send farm data into MergePoint and follow every run from one place.') }}

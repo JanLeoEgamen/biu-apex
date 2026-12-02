@@ -139,7 +139,7 @@ const start = () => {
             ['time', 'sync', 'by', 'status', 'message'].forEach((field) => {
                 const cell = document.createElement('td');
 
-                cell.className = field === 'message' ? 'px-3 py-1.5 align-top' : 'whitespace-nowrap px-3 py-1.5 align-top';
+                cell.className = field === 'message' ? 'min-w-[14rem] px-3 py-1.5 align-top' : 'whitespace-nowrap px-3 py-1.5 align-top';
                 cell.textContent = row[field] ?? '';
 
                 if (field === 'status' && working) {

@@ -5,8 +5,8 @@
         <p class="mt-1 text-sm text-slate-500">{{ __('Who did what, and when. Entries cannot be edited or deleted.') }}</p>
     </x-slot>
 
-    <div class="mx-auto max-w-7xl px-6 pb-12 pt-2 lg:px-8">
-        <div class="layer-card overflow-x-auto p-4 sm:p-6">
+    <div class="mx-auto max-w-7xl px-4 pb-12 pt-2 sm:px-6 lg:px-8">
+        <div class="layer-card p-4 sm:p-6">
             <table id="audit-logs-table" data-endpoint="{{ route('audit-logs.index') }}" class="w-full">
                 <thead>
                     <tr>

@@ -178,6 +178,11 @@
     @apply text-slate-500;
 }
 
+/* A wide table scrolls inside its card, not the page. */
+.dt-container .dt-layout-table {
+    @apply overflow-x-auto overflow-y-hidden;
+}
+
 /* Search */
 .dt-container .dt-search {
     @apply mb-4;
@@ -255,7 +260,7 @@
 
 /* Paging */
 .dt-container .dt-paging nav {
-    @apply flex items-center gap-1;
+    @apply flex flex-wrap items-center justify-center gap-1;
 }
 
 .dt-container .dt-paging nav button.dt-paging-button {
@@ -283,7 +288,7 @@
 }
 
 .dt-container table.dataTable thead th {
-    @apply border-b border-slate-100 px-6 py-3 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500;
+    @apply border-b border-slate-100 px-3 py-3 text-left sm:px-6 text-[11px] font-semibold uppercase tracking-wider text-slate-500;
 }
 
 /* DataTables right-aligns numeric columns and puts a header's sort arrows at the far end: keep both on the left. */
@@ -300,7 +305,7 @@
 }
 
 .dt-container table.dataTable tbody td {
-    @apply border-b border-slate-50 px-6 py-4;
+    @apply border-b border-slate-50 px-3 py-4 sm:px-6;
 }
 
 .dt-container table.dataTable tbody tr {

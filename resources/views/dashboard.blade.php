@@ -18,7 +18,7 @@
         }
     @endphp
 
-    <div class="mx-auto max-w-7xl space-y-6 px-6 pb-12 pt-2 lg:px-8">
+    <div class="mx-auto max-w-7xl space-y-6 px-4 pb-12 pt-2 sm:px-6 lg:px-8">
         @if ($testMode ?? false)
             <div class="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-700 dark:bg-amber-900/30 dark:text-amber-200">
                 {{ __('Test mode is on: runs are recorded but nothing is sent to MergePoint.') }}

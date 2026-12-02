@@ -4,7 +4,15 @@ Updated when: every feature, fix, error resolved, or schema or permission change
 
 ## [Unreleased]
 
+- change: better layout on phones. Wide tables scroll inside their card and start in card view below 640px (until a view is picked); the long system name no longer pushes the top bar apart; the sign-in and error pages keep a margin and clear the theme button; the Users and Roles headings wrap their button; the schedule modal lists syncs in one column; page padding is tighter and matches the headings. Deploy: `npm run build`.
+
 - fix: on production every table showed "DataTables warning: table id=users-table - Ajax error" and stayed empty. Root cause: the host (Apache, probably ModSecurity) answered `GET /users` with status `406 Not Acceptable` although Laravel had built the feed correctly (the body and Laravel's `Set-Cookie` / `Server-Timing` headers were intact), and DataTables discards the body of any 4xx. `ui/table.js` now loads the feed itself (`feed()`): a body that parses and carries `data` is used whatever the status, a `401` reloads, our own abort is silent, anything else shows one warning. Works for every `makeTable` page, including the server side **Audit Log**: its first version of `feed()` dropped DataTables' request parameters (`draw`, `start`, `length`, `order`, `search`), so `/audit-logs` loaded forever; `feed()` now sends them (`flatten()`). The host rule is still to be whitelisted (`known-issues.md` KI-027). Deploy: `npm run build`.
+
+- fix: long labels were cut with "…" (sidebar links such as **MergePoint Data Updates** and **System Configuration**, the system name beside the logo, the email in the account menu). Sidebar links now wrap to a second line, the name beside the logo shows up to two lines, and the account menu name and email have more room. A collapsed sidebar is unchanged (icons only). Deploy: `npm run build`.
+
+- change: the sidebar link and page title **Data Updates** now read **MergePoint Data Updates**, and the card **DTR STS** reads **MergePoint DTR STS** (`layouts/sidebar`, `syncs/index`). The role form's section name stays `Data Updates` (`Role::PERMISSION_SECTIONS`). Deploy: `npm run build`.
+
+- change: the landing page (`welcome`) headline now reads **Your data, exchanged in one click** (was "Your sheets, merged in one click") to fit the system name (**BIU APEX - Centralized API Exchange Platform**). The name itself was already read from `config('app.name')`. Deploy: `npm run build`.
 
 - change: VLF has EPP **Brown** again (with **Both** and its Brown schedule); **Run all** on `/syncs` is 11 syncs. Only SPLF Brown stays in `missing_tabs`. Deploy: `php artisan config:clear` (or `config:cache`), `php artisan queue:restart`.
 
