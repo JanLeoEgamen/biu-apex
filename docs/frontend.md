@@ -43,6 +43,15 @@ Rules for anything new on a page:
 
 `resources/views/layouts/guest.blade.php` is the signed-out shell (login, password reset), with `<x-merge-streams>` behind its card.
 
+## Small screens
+
+Check a new page at 360px wide: the page itself must never scroll sideways.
+
+- Page content uses the heading's side padding, `px-4 sm:px-6 lg:px-8`.
+- A wide DataTable scrolls inside its card (`.dt-container .dt-layout-table` in `app.css`); do not add a scroll wrapper per page. Cells are tighter below `sm`.
+- Below 640px tables start in **card view** until the person picks a view (`table-view` in `localStorage`).
+- A heading row with a button uses `flex-wrap`; text that can be long (the system name) gets `min-w-0` or `line-clamp-2`.
+
 ## Page modules (views)
 
 The Users and Roles features are **one view each, nothing else**: the table, the Add/Edit modal and the delete confirmation all live in `index.blade.php`. There are no create, edit or form partial views.

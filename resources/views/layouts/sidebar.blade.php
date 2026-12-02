@@ -12,7 +12,7 @@
     <div class="flex items-center px-1.5">
         <a href="{{ route('dashboard') }}" data-nav class="flex min-w-0 items-center gap-3">
             <x-brand-mark class="h-10 w-10 shrink-0 text-base shadow-lg shadow-indigo-300/50" />
-            <span class="truncate text-sm font-bold tracking-tight text-slate-800 transition-all duration-300 ease-out-soft dark:text-slate-100"
+            <span class="line-clamp-2 text-sm font-bold leading-tight tracking-tight text-slate-800 transition-all duration-300 ease-out-soft dark:text-slate-100"
                   :class="collapsed ? 'lg:w-0 lg:opacity-0' : ''">{{ config('app.name') }}</span>
         </a>
     </div>

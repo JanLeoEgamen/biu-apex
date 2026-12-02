@@ -6,7 +6,7 @@
         <p class="mt-1 text-sm text-slate-500">{{ __('Run a sync by itself on chosen days. Times are :zone time.', ['zone' => config('mergepoint.timezone')]) }}</p>
     </x-slot>
 
-    <div id="schedules-page" class="mx-auto max-w-7xl space-y-6 px-6 pb-12 pt-2 lg:px-8">
+    <div id="schedules-page" class="mx-auto max-w-7xl space-y-6 px-4 pb-12 pt-2 sm:px-6 lg:px-8">
         @php($warning = 'rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-700 dark:bg-amber-900/30 dark:text-amber-200')
 
         {{-- Always drawn, shown or hidden by the module as the scheduler stops and starts. --}}
@@ -57,7 +57,7 @@
             {{-- Hidden when editing one row: only that row's box is then ticked. --}}
             <fieldset id="schedule-items" class="mt-5 hidden">
                 <legend class="text-sm font-medium text-slate-700 dark:text-slate-300">{{ __('Syncs') }}</legend>
-                <div class="mt-2 grid max-h-48 grid-cols-2 gap-2 overflow-y-auto rounded-2xl border border-slate-200 p-3 dark:border-slate-600">
+                <div class="mt-2 grid max-h-48 gap-2 sm:grid-cols-2 overflow-y-auto rounded-2xl border border-slate-200 p-3 dark:border-slate-600">
                     @foreach ($schedulable as $key => $item)
                         <label class="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
                             <input type="checkbox" name="items[]" value="{{ $key }}" class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-300">

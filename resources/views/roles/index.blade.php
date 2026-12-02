@@ -3,7 +3,7 @@
      Behaviour: resources/js/pages/roles.js. --}}
 <x-app-layout :title="__('Roles')">
     <x-slot name="header">
-        <div class="flex items-center justify-between gap-4">
+        <div class="flex flex-wrap items-center justify-between gap-4">
             <div>
                 <h2 class="text-2xl font-bold tracking-tight text-slate-800 dark:text-slate-100">{{ __('Roles') }}</h2>
                 <p class="mt-1 text-sm text-slate-500">{{ __('A role is a bundle of permissions. Give people roles on the Users page.') }}</p>
@@ -17,7 +17,7 @@
         </div>
     </x-slot>
 
-    <div class="mx-auto max-w-7xl px-6 pb-12 pt-2 lg:px-8">
+    <div class="mx-auto max-w-7xl px-4 pb-12 pt-2 sm:px-6 lg:px-8">
         <div class="layer-card p-4 sm:p-6">
             <table id="roles-table" data-endpoint="{{ route('roles.index') }}" class="w-full">
                 <thead>

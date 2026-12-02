@@ -38,13 +38,13 @@
         @vite(['resources/css/app.css', 'resources/js/app.js'])
     </head>
     <body class="font-sans antialiased">
-        <div class="app-canvas relative isolate flex min-h-screen flex-col items-center justify-center overflow-hidden px-6">
+        <div class="app-canvas relative isolate flex min-h-screen flex-col items-center justify-center overflow-hidden px-6 py-20">
             <x-merge-streams />
             <div class="absolute right-4 top-4"><x-theme-toggle /></div>
 
             <a href="{{ url('/') }}" class="flex items-center gap-3">
-                <x-brand-mark class="h-14 w-14 text-2xl" />
-                <span class="text-2xl font-bold text-gray-900 dark:text-gray-100">{{ $name }}</span>
+                <x-brand-mark class="h-14 w-14 shrink-0 text-2xl" />
+                <span class="text-lg font-bold text-gray-900 sm:text-2xl dark:text-gray-100">{{ $name }}</span>
             </a>
 
             <main class="layer-card animate-pop-in mt-10 w-full max-w-md px-6 py-8 text-center">

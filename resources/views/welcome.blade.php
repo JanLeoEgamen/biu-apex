@@ -21,7 +21,7 @@
     <body class="font-sans antialiased">
         {{-- `isolate` keeps the -z-10 stream drawing above this background. --}}
         <div class="app-canvas isolate flex min-h-screen flex-col overflow-hidden">
-            <header class="mx-auto flex w-full max-w-5xl items-center justify-between px-6 py-4">
+            <header class="mx-auto flex w-full max-w-5xl items-center justify-between gap-4 px-6 py-4">
                 <span class="text-sm font-semibold text-slate-900 dark:text-slate-100">{{ config('app.name') }}</span>
                 <x-theme-toggle />
             </header>

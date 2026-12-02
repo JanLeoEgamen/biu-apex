@@ -5,7 +5,7 @@
         <p class="mt-1 text-sm text-slate-500">{{ __('The name and logo everyone sees, and how syncs run.') }}</p>
     </x-slot>
 
-    <div class="mx-auto max-w-7xl px-6 pb-12 pt-2 lg:px-8">
+    <div class="mx-auto max-w-7xl px-4 pb-12 pt-2 sm:px-6 lg:px-8">
         <div class="layer-card p-4 sm:p-6">
             <form method="post" action="{{ route('system-configuration.update') }}" enctype="multipart/form-data" data-confirm="{{ __('Save these changes?') }}" class="max-w-xl space-y-6">
                 @csrf
@@ -25,7 +25,7 @@
                         <x-brand-mark class="h-16 w-16 shrink-0 text-2xl" />
                         @can('edit system configuration')
                             <input id="logo" name="logo" type="file" accept="image/png,image/jpeg,image/webp"
-                                   class="block w-full text-sm text-slate-600 file:mr-3 file:rounded-xl file:border-0 file:bg-indigo-50 file:px-4 file:py-2 file:font-semibold file:text-indigo-700 dark:text-slate-300 dark:file:bg-slate-700 dark:file:text-slate-100">
+                                   class="block w-full min-w-0 text-sm text-slate-600 file:mr-3 file:rounded-xl file:border-0 file:bg-indigo-50 file:px-4 file:py-2 file:font-semibold file:text-indigo-700 dark:text-slate-300 dark:file:bg-slate-700 dark:file:text-slate-100">
                         @endcan
                     </div>
                     <p class="mt-2 text-sm text-slate-500">{{ __('PNG, JPG or WebP, up to 1 MB. A square image looks best.') }}</p>
