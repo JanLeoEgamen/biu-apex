@@ -92,13 +92,26 @@ function filterDropdown({ label, options, active, onPick }) {
  * shortcut: a real 4xx that still carries a `data` array would be shown as rows, upgrade by
  * fixing the host rule and going back to `ajax: element.dataset.endpoint`.
  */
+// DataTables' request object, flattened the way jQuery did: columns[0][data]=..., search[value]=...
+function flatten(value, key = '', pairs = []) {
+    if (value !== null && typeof value === 'object') {
+        Object.entries(value).forEach(([name, inner]) => flatten(inner, key ? key + '[' + name + ']' : name, pairs));
+    } else {
+        pairs.push([key, value ?? '']);
+    }
+
+    return pairs;
+}
+
 function feed(url) {
+    // A server side table (the audit log) asks for its page, order and search through `data`.
     return (data, callback) => {
         const controller = new AbortController();
         const xhr = { status: 0, abort: () => controller.abort() };
         const separator = url.includes('?') ? '&' : '?';
+        const query = new URLSearchParams([...flatten(data), ['_', Date.now()]]);
 
-        fetch(url + separator + '_=' + Date.now(), {
+        fetch(url + separator + query, {
             headers: { 'X-Requested-With': 'XMLHttpRequest', Accept: 'application/json' },
             credentials: 'same-origin',
             signal: controller.signal,
