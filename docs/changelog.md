@@ -4,6 +4,8 @@ Updated when: every feature, fix, error resolved, or schema or permission change
 
 ## [Unreleased]
 
+- fix: on production every table showed "DataTables warning: table id=users-table - Ajax error" and stayed empty. Root cause: the host (Apache, probably ModSecurity) answered `GET /users` with status `406 Not Acceptable` although Laravel had built the feed correctly (the body and Laravel's `Set-Cookie` / `Server-Timing` headers were intact), and DataTables discards the body of any 4xx. `ui/table.js` now loads the feed itself (`feed()`): a body that parses and carries `data` is used whatever the status, a `401` reloads, our own abort is silent, anything else shows one warning. Works for every `makeTable` page. The host rule is still to be whitelisted (`known-issues.md` KI-027). Deploy: `npm run build`.
+
 - change: VLF has EPP **Brown** again (with **Both** and its Brown schedule); **Run all** on `/syncs` is 11 syncs. Only SPLF Brown stays in `missing_tabs`. Deploy: `php artisan config:clear` (or `config:cache`), `php artisan queue:restart`.
 
 - change: the login page leads with Google: **Continue with Google** (was **Sign in with Google**, also in the invitation email) is the primary button, at the bottom; email and password above it are hidden behind a **Use email and password** button (open already after an error or a status message). Without Google set up, the page is as before. Deploy: `npm run build`, `php artisan queue:restart`.

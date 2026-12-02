@@ -85,6 +85,50 @@ function filterDropdown({ label, options, active, onPick }) {
 }
 
 /*
+ * The table feed. DataTables' own loader throws away a body whenever the status is 4xx, but the
+ * production host (Apache, probably ModSecurity) stamps `406` on a feed Laravel built correctly
+ * (docs/known-issues.md). So the body decides: a feed that parses and carries `data` is used
+ * whatever the status. Returns an XHR-shaped object: DataTables keeps it as `jqXHR` and calls abort().
+ * shortcut: a real 4xx that still carries a `data` array would be shown as rows, upgrade by
+ * fixing the host rule and going back to `ajax: element.dataset.endpoint`.
+ */
+function feed(url) {
+    return (data, callback) => {
+        const controller = new AbortController();
+        const xhr = { status: 0, abort: () => controller.abort() };
+        const separator = url.includes('?') ? '&' : '?';
+
+        fetch(url + separator + '_=' + Date.now(), {
+            headers: { 'X-Requested-With': 'XMLHttpRequest', Accept: 'application/json' },
+            credentials: 'same-origin',
+            signal: controller.signal,
+        }).then(async (response) => {
+            xhr.status = response.status;
+
+            // Signed out meanwhile: go to the sign-in page.
+            if (response.status === 401) {
+                location.reload();
+
+                return;
+            }
+
+            const json = await response.json().catch(() => null);
+
+            callback(Array.isArray(json?.data)
+                ? json
+                : { data: [], error: 'Could not load the table (HTTP ' + response.status + ').' });
+        }).catch((error) => {
+            // Our own abort (reload(), leaving the page) stays silent; a dropped connection is reported.
+            if (error.name !== 'AbortError') {
+                callback({ data: [], error: 'Could not load the table.' });
+            }
+        });
+
+        return xhr;
+    };
+}
+
+/*
  * `filters`: [{ id, label, options: [{ label, value }], test(row, value) }]. The first option's
  * value should be '' (everything); `test` gets the feed row and the chosen value and says whether
  * the row stays. They go through DataTables' fixed searches, so they combine with each other and
@@ -95,7 +139,7 @@ export function makeTable(element, options = {}, filters = []) {
         processing: true,
         autoWidth: false,
         pageLength: PAGE_SIZES[0],
-        ajax: element.dataset.endpoint,
+        ajax: feed(element.dataset.endpoint),
         // The native page-length select is replaced by the pills built below (its popup cannot be themed).
         layout: { topStart: null },
         language: {
@@ -165,21 +209,6 @@ export function makeTable(element, options = {}, filters = []) {
             });
         },
         ...options,
-    });
-
-    // Signed out meanwhile: go to the sign-in page. `false` keeps DataTables from alerting.
-    table.on('xhr', (event, settings, json, xhr) => {
-        if (xhr?.status === 401) {
-            location.reload();
-
-            return false;
-        }
-
-        // reload() aborts the request still in flight, which DataTables reports as "Invalid JSON".
-        // shortcut: a dropped connection is status 0 too and now keeps the old rows silently.
-        if (xhr?.status === 0) {
-            return false;
-        }
     });
 
     // AJAX navigation removes the page without a reload; destroy() also aborts a request in flight.
