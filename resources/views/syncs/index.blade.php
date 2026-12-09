@@ -2,8 +2,8 @@
      confirmation modal and the page's own log and history. Behaviour: resources/js/pages/syncs.js. --}}
 @php
     [$title, $subtitle] = [
-        'epp' => [__('EPP Sync'), __('Send the EPP sheets to MergePoint. A sync replaces this month\'s rows.')],
-        'planning' => [__('Farm Planning'), __('Send the farm planning sheets to MergePoint. A sync replaces this month\'s rows.')],
+        'epp' => [__('EPP Sync'), __('Send the EPP sheets to MergePoint. A sync replaces the chosen month\'s rows.')],
+        'planning' => [__('Farm Planning'), __('Send the farm planning sheets to MergePoint. A sync replaces the chosen month\'s rows.')],
         'daily' => [__('Daily Farm'), __('Send the daily farm operations sheets to MergePoint.')],
         'updates' => [__('MergePoint Data Updates'),__('Update the DTR STS data and refresh the reporting summaries in MergePoint.')],
     ][$page];
@@ -26,6 +26,14 @@
             <div class="space-y-5">
                 @if ($farms->isEmpty() && $cards->isEmpty() &&! $canRefresh && ! $canBuyEggs && ! $canUpdateDtr)
                     <div class="layer-card p-5 text-sm text-slate-500">{{ __('You have not been given any sync to run yet. Ask an administrator.') }}</div>
+                @endif
+
+                @if ($period && ($farms->isNotEmpty() || $cards->isNotEmpty() || $canBuyEggs))
+                    <div class="layer-card p-4">
+                        <label for="run-month" class="text-sm font-bold text-slate-800 dark:text-slate-100">{{ __('Month to sync') }}</label>
+                        <x-text-input type="month" id="run-month" min="2000-01" :max="substr($today, 0, 7)" aria-describedby="run-month-help" class="mt-2 w-full text-sm dark:[color-scheme:dark]" />
+                        <p id="run-month-help" class="mt-1 text-xs text-slate-500 dark:text-slate-400">{{ __('Leave blank for this month.') }}</p>
+                    </div>
                 @endif
 
                 @php($hasAll = $farms->count() > 1 || $cards->count() > 1)

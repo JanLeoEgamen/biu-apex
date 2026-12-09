@@ -26,6 +26,9 @@ class SyncRun
 
     public const UNFINISHED = ['queued', 'running', 'stopping'];
 
+    // The pages whose runs replace a month, which can be picked there.
+    public const MONTHLY_PAGES = ['epp', 'planning'];
+
     // Longer than a live run ever goes without logging (the 300s sync call): past it the worker is gone.
     private const SILENT_MINUTES = 11;
 
@@ -180,14 +183,14 @@ class SyncRun
 
     // Record and queue a run of each item, all or nothing: false when one is already queued or running.
     // The lock makes that check and the insert one step, so two clicks cannot both pass.
-    public static function queue(array $items, int $userId, bool $scheduled = false, ?string $date = null): bool
+    public static function queue(array $items, int $userId, bool $scheduled = false, ?string $date = null, ?string $period = null): bool
     {
-        $runIds = Cache::lock('sync-queue', 10)->block(5, function () use ($items, $userId, $scheduled, $date) {
+        $runIds = Cache::lock('sync-queue', 10)->block(5, function () use ($items, $userId, $scheduled, $date, $period) {
             if (self::unfinishedAmong($items)) {
                 return null;
             }
 
-            return array_map(fn (string $item) => self::createRun($item, $userId, $scheduled, $date), $items);
+            return array_map(fn (string $item) => self::createRun($item, $userId, $scheduled, $date, $period), $items);
         });
 
         $gap = self::gapMinutes($items);
@@ -215,18 +218,20 @@ class SyncRun
     }
 
     // `$date` (Y-m-d) matters only to DTR STS. Without one (a scheduled run) it is for yesterday.
-    public static function createRun(string $item, int $userId, bool $scheduled = false, ?string $date = null): int
+    // `$period` (Y-m) matters only to the MONTHLY_PAGES items; everything else is for the current month.
+    public static function createRun(string $item, int $userId, bool $scheduled = false, ?string $date = null, ?string $period = null): int
     {
-        $period = now(config('mergepoint.timezone'));
+        $today = now(config('mergepoint.timezone'));
+        $month = $period && in_array(self::items()[$item]['page'], self::MONTHLY_PAGES, true) ? Carbon::createFromFormat('!Y-m', $period) : $today;
         $now = now();
 
         return (int) DB::table(self::TABLE)->insertGetId([
             'item' => $item,
             'user_id' => $userId,
             'scheduled' => $scheduled,
-            'year' => $period->year,
-            'month' => $period->month,
-            'sync_date' => $item === self::DTR_STS ? ($date ?? $period->copy()->subDay()->toDateString()) : null,
+            'year' => $month->year,
+            'month' => $month->month,
+            'sync_date' => $item === self::DTR_STS ? ($date ?? $today->copy()->subDay()->toDateString()) : null,
             'status' => 'queued',
             'created_at' => $now,
             'updated_at' => $now,

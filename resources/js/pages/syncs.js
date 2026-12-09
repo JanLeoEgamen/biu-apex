@@ -189,6 +189,9 @@ const start = () => {
         running: 'text-indigo-600 dark:text-indigo-300',
     };
     const periodLabel = document.querySelector('#run-period');
+    // The server's current month, and the one picked in the month box ('' = current).
+    let currentPeriod = periodLabel?.textContent;
+    let pickedPeriod = '';
     let shownState;
 
     // A toast for each run that has ended since the last poll (none for what had ended on arrival).
@@ -219,7 +222,8 @@ const start = () => {
         });
 
         if (periodLabel && period) {
-            periodLabel.textContent = period;
+            currentPeriod = period;
+            periodLabel.textContent = pickedPeriod || period;
         }
 
         // A teammate's or a scheduled run: the history has no timer of its own running then.
@@ -353,12 +357,29 @@ const start = () => {
         // Only a sync that takes a date (DTR STS) names a date box.
         const date = button.dataset.dateFrom ? page.querySelector(button.dataset.dateFrom).value : null;
 
+        // Only EPP Sync and Farm Planning have a month box.
+        const month = page.querySelector('#run-month')?.value ?? '';
+        // A browser without a month picker leaves free text: show it as typed, the server refuses it.
+        pickedPeriod = /^\d{4}-(0[1-9]|1[0-2])$/.test(month)
+            ? new Date(month + '-01T00:00').toLocaleString('en-US', { month: 'long', year: 'numeric' })
+            : month;
+
         inputs.replaceChildren(
             ...JSON.parse(button.dataset.run).map((script) => hidden('scripts[]', script)),
             ...(date === null ? [] : [hidden('date', date)]),
+            ...(month ? [hidden('period', month)] : []),
         );
-        subject.textContent = button.dataset.label + (date ? ' for ' + date : '');
-        document.querySelector('#run-note').textContent = button.dataset.note ?? '';
+        const when = date || pickedPeriod;
+        subject.textContent = button.dataset.label + (when ? ' for ' + when : '');
+
+        if (periodLabel) {
+            periodLabel.textContent = pickedPeriod || currentPeriod;
+        }
+
+        const warning = pickedPeriod && pickedPeriod !== currentPeriod
+            ? 'Not the current month: check that the sheets hold the data for ' + pickedPeriod + '.'
+            : '';
+        document.querySelector('#run-note').textContent = [warning, button.dataset.note].filter(Boolean).join(' ');
         showErrors(errors, []);
         emit('open-modal', 'run-modal');
     });

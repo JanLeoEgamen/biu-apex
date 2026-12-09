@@ -90,7 +90,7 @@ class SyncController extends Controller implements HasMiddleware
     // The month a run from this page replaces, or null where a run has no month.
     private static function period(string $page): ?string
     {
-        return in_array($page, ['epp', 'planning'], true) ? now(config('mergepoint.timezone'))->format('F Y') : null;
+        return in_array($page, SyncRun::MONTHLY_PAGES, true) ? now(config('mergepoint.timezone'))->format('F Y') : null;
     }
 
     // What the cards show: each item's last run, which items cannot be queued now, and the month
@@ -162,6 +162,8 @@ class SyncController extends Controller implements HasMiddleware
                 Rule::requiredIf(in_array(SyncRun::DTR_STS, (array) $request->input('scripts'), true)),
                 'nullable', 'date_format:Y-m-d', 'before_or_equal:'.now(config('mergepoint.timezone'))->toDateString(),
             ],
+            // The month an EPP or planning run replaces; absent means the current one.
+            'period' => ['nullable', 'date_format:Y-m', 'after_or_equal:2000-01', 'before_or_equal:'.now(config('mergepoint.timezone'))->format('Y-m')],
         ]);
         $scripts = $validated['scripts'];
 
@@ -171,14 +173,15 @@ class SyncController extends Controller implements HasMiddleware
             }
         }
 
-        if (! SyncRun::queue($scripts, $request->user()->id, date: $validated['date'] ?? null)) {
+        if (! SyncRun::queue($scripts, $request->user()->id, date: $validated['date'] ?? null, period: $validated['period'] ?? null)) {
             return $this->errorResponse('This sync is already queued or running. Wait for it to finish.');
         }
 
         AuditLog::record(
             'Queued a sync',
             implode(', ', array_map(fn (string $script) => $items[$script]['label'], $scripts)),
-            isset($validated['date']) ? ['date' => [null, $validated['date']]] : [],
+            collect(['date' => $validated['date'] ?? null, 'month' => $validated['period'] ?? null])
+                ->filter()->map(fn (string $value) => [null, $value])->all(),
         );
 
         $gap = SyncRun::gapMinutes($scripts);
