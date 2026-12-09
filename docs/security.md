@@ -39,6 +39,7 @@ Model: users get **roles**, roles get **permissions**, controllers require a per
 | `run reporting summaries` | `POST /syncs` with `refresh-summaries` |
 | `run egg purchase` | `POST /syncs` with `egg-purchase` |
 | `run dtr sts` | `POST /syncs` with `dtr-sts` and a `date` |
+| (any EPP or planning run permission) | may also name a past month (`period`), which replaces that month's rows (`decisions.md` D-026) |
 | `view schedules` | `GET /schedules` and `GET /schedules/log` (names the owners of schedules); the schedule count on `GET /dashboard` |
 | `edit schedules` | `PUT /schedules`, only for items you may also run |
 | `run-white mplf`, `run-brown mplf` | `POST /syncs` with `mplf-white`, `mplf-brown` |

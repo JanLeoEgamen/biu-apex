@@ -6,7 +6,7 @@ Open gaps, each with an ID. Updated when: a gap is found or fixed. Move fixed it
 
 | ID | Gap | Why it matters / next step |
 |---|---|---|
-| KI-001 | Only part of the team's Apps Scripts is here: EPP, farm planning, daily farm and egg purchase syncs, the summary refresh and per-item schedules. A past month cannot be picked, on purpose: the sheets hold only the current month, and a sync replaces the month it names (`decisions.md` D-021). | Ask the owner before porting anything else. |
+| KI-001 | Only part of the team's Apps Scripts is here: EPP, farm planning, daily farm and egg purchase syncs, the summary refresh and per-item schedules. A past month can be picked on EPP Sync and Farm Planning, but nothing checks that the sheet holds that month, and the sync replaces the month it names (`decisions.md` D-026). | Ask the owner before porting anything else. |
 | KI-017 | The app and the Apps Script schedule cannot see each other, so the same sync can run twice. | Apps Script does the scheduling for now (`decisions.md` D-022): keep **Allow scheduled syncs** off, and do not run by hand while its run is going. |
 | KI-018 | A request already sent to MergePoint cannot be stopped (its API has no cancel call that this app knows of). | Ask MergePoint about cancelling. |
 | KI-002 | Email verification is not enforced. `App\Models\User` does not implement `MustVerifyEmail`, so the `verified` middleware on `GET /dashboard` lets everyone through. | A user can change their profile email to an address they do not own. Implement `MustVerifyEmail` and configure mail when verification matters. |

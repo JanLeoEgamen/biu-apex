@@ -4,6 +4,8 @@ Updated when: every feature, fix, error resolved, or schema or permission change
 
 ## [Unreleased]
 
+- feature: **Month to sync** on EPP Sync (farm colours and egg purchase) and Farm Planning: pick a past month, or leave it blank for the current one. `POST /syncs` takes `period` (`Y-m`); the confirmation names the month and warns when it is not the current one (D-026). Deploy: `npm run build`.
+
 - error: SPLF **White** failed with `Requested entity was not found` and VLF **Brown** with `Unknown sync: vlf-brown`, while the Apps Script worked. This machine's code and sheet IDs were correct; the runs are taken from the shared database by a worker on another machine (their errors are not in this `storage/logs/laravel.log`), which has stale code or config. No code change. On that machine: deploy the current code, copy the 44-character `EPP_SPLF_GOOGLE_SHEET_ID`, run `php artisan config:cache`, then `php artisan queue:restart`.
 
 - change: better layout on phones. Wide tables scroll inside their card and start in card view below 640px (until a view is picked); the long system name no longer pushes the top bar apart; the sign-in and error pages keep a margin and clear the theme button; the Users and Roles headings wrap their button; the schedule modal lists syncs in one column; page padding is tighter and matches the headings. Deploy: `npm run build`.

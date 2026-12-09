@@ -122,6 +122,37 @@ test('a run sends the sheet, tab and current period, and records the rows', func
     expect(lastRun())->status->toBe('success')->rows_inserted->toBe(7)->rows_deleted->toBe(5);
 });
 
+test('an EPP run can be for a past month, but not a future or malformed one', function () {
+    fakeMergePoint();
+    $this->travelTo('2026-12-31 04:00:00');
+    $this->actingAs(userWith('view syncs', 'run-white mplf'));
+
+    foreach (['2027-01', '2026-13', '1999-12', '2026-11-01'] as $period) {
+        $this->postJson('/syncs', ['scripts' => ['mplf-white'], 'period' => $period])->assertUnprocessable();
+    }
+
+    $this->postJson('/syncs', ['scripts' => ['mplf-white'], 'period' => '2026-11'])->assertOk();
+
+    Http::assertSent(fn ($request) => str_contains($request->url(), '/ingest/epp')
+        && $request['year'] === '2026'
+        && $request['month'] === '11');
+});
+
+test('a planning run takes a picked month, a daily one does not', function () {
+    Queue::fake();
+    $this->travelTo('2026-12-09 04:00:00');
+    $this->actingAs(userWith('view syncs', 'run-planning mplf', 'run-daily mplf'));
+
+    $this->get('/syncs/farm-planning')->assertSee('id="run-month"', false);
+    $this->get('/syncs/daily-farm')->assertDontSee('id="run-month"', false);
+
+    $this->postJson('/syncs', ['scripts' => ['mplf-planning'], 'period' => '2026-03'])->assertOk();
+    expect(lastRun())->year->toBe(2026)->month->toBe(3);
+
+    $this->postJson('/syncs', ['scripts' => ['mplf-h1-10-daily'], 'period' => '2026-03'])->assertOk();
+    expect(lastRun())->year->toBe(2026)->month->toBe(12);
+});
+
 test('one token serves several runs', function () {
     fakeMergePoint();
     $this->actingAs(userWith('view syncs', 'run-white mplf', 'run-brown mplf'));

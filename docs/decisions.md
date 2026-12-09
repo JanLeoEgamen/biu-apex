@@ -128,7 +128,7 @@ Format: **what we chose**, **why**, **what it costs us**.
 ## D-021 Syncs of several farms start 3 minutes apart; no past months (2026-12-01)
 
 - **Chose:** the owner asked for Run all on EPP Sync, one schedule for many items and the scripts' 3 minute gap. When a request covers more than one farm, each sync starts 3 minutes after the one before: **Run all** delays the queued jobs, **Schedule several** saves staggered times. Applies to EPP too, not only the two scripts that had it. One farm's **Both** stays immediate; each daily job counts on its own, so the two MPLF ones are spaced too.
-- **No past month:** the owner said the sheet tabs hold only the current month, so syncing an earlier one would overwrite good data.
+- **No past month** (reversed for EPP Sync and Farm Planning by D-026): the owner said the sheet tabs hold only the current month, so syncing an earlier one would overwrite good data.
 - **Over:** a gap setting (nobody asked), or the scheduler delaying jobs itself (staggered times show in the table and can be edited one by one).
 - **Cost:** all 12 EPP syncs take 33 minutes to start, and their buttons stay locked until then.
 
@@ -154,3 +154,9 @@ The owner tests against a remote database to see real latency: pages took second
 
 - **Over:** porting Cucina's whole `TableCache`. The sync log and history are written by the worker and watched live, and the other pages already answer under a second.
 - **Cost:** the caches are per machine (a write elsewhere is seen after at most 5 minutes for access, 10 for settings; test mode is always read fresh), and a password change now signs out that account's sessions.
+
+## D-026 A past month can be picked on EPP Sync and Farm Planning (2026-12-09)
+
+- **Chose:** the owner asked to enter a specific month and year. An optional month box on EPP Sync, then also on Farm Planning; blank keeps the current month. Future months are refused.
+- **Over:** staying current-month only (D-021). Schedules stay on the current month: a stored past month would keep overwriting it.
+- **Cost:** the app cannot tell which month a sheet holds, so picking a month the sheet does not hold overwrites that month with wrong data. Only the warning in the confirmation guards it.
