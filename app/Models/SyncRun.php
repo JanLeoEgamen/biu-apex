@@ -29,6 +29,9 @@ class SyncRun
     // The pages whose runs replace a month, which can be picked there.
     public const MONTHLY_PAGES = ['epp', 'planning'];
 
+    // Items outside those pages that also take a picked month: the summaries are refreshed for it.
+    public const MONTHLY_ITEMS = [self::REFRESH];
+
     // Longer than a live run ever goes without logging (the 300s sync call): past it the worker is gone.
     private const SILENT_MINUTES = 11;
 
@@ -218,11 +221,12 @@ class SyncRun
     }
 
     // `$date` (Y-m-d) matters only to DTR STS. Without one (a scheduled run) it is for yesterday.
-    // `$period` (Y-m) matters only to the MONTHLY_PAGES items; everything else is for the current month.
+    // `$period` (Y-m) matters only to the MONTHLY_PAGES items and MONTHLY_ITEMS; everything else is for the current month.
     public static function createRun(string $item, int $userId, bool $scheduled = false, ?string $date = null, ?string $period = null): int
     {
         $today = now(config('mergepoint.timezone'));
-        $month = $period && in_array(self::items()[$item]['page'], self::MONTHLY_PAGES, true) ? Carbon::createFromFormat('!Y-m', $period) : $today;
+        $picked = in_array(self::items()[$item]['page'], self::MONTHLY_PAGES, true) || in_array($item, self::MONTHLY_ITEMS, true);
+        $month = $period && $picked ? Carbon::createFromFormat('!Y-m', $period) : $today;
         $now = now();
 
         return (int) DB::table(self::TABLE)->insertGetId([

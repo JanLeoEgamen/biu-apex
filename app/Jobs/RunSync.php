@@ -84,7 +84,7 @@ class RunSync implements ShouldQueue
 
         $this->log('START '.$item['label'].match (true) {
             $run->item === SyncRun::DTR_STS => ' date='.$run->sync_date,
-            $run->item === SyncRun::REFRESH, $item['page'] === 'daily' => '',
+            $item['page'] === 'daily' => '',
             default => sprintf(' year=%d month=%02d', $run->year, $run->month),
         });
 
@@ -102,7 +102,7 @@ class RunSync implements ShouldQueue
         }
 
         if ($run->item === SyncRun::REFRESH) {
-            MergePoint::refreshReportingSummaries($this->log(...), $this->haltIfStopped(...));
+            MergePoint::refreshReportingSummaries($run->year, $run->month, $this->log(...), $this->haltIfStopped(...));
             $this->log('SUCCESS');
 
             return ['status' => 'success'];

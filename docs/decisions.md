@@ -155,8 +155,8 @@ The owner tests against a remote database to see real latency: pages took second
 - **Over:** porting Cucina's whole `TableCache`. The sync log and history are written by the worker and watched live, and the other pages already answer under a second.
 - **Cost:** the caches are per machine (a write elsewhere is seen after at most 5 minutes for access, 10 for settings; test mode is always read fresh), and a password change now signs out that account's sessions.
 
-## D-026 A past month can be picked on EPP Sync and Farm Planning (2026-12-09)
+## D-026 A past month can be picked on EPP Sync, Farm Planning and the summaries refresh (2026-12-09)
 
-- **Chose:** the owner asked to enter a specific month and year. An optional month box on EPP Sync, then also on Farm Planning; blank keeps the current month. Future months are refused.
+- **Chose:** the owner asked to enter a specific month and year. An optional month box on EPP Sync, then also on Farm Planning; blank keeps the current month. Future months are refused. On 2026-12-15 the same choice was added to the reporting summaries refresh on Data Updates, which now sends `year` and `month` to MergePoint (it sent none before).
 - **Over:** staying current-month only (D-021). Schedules stay on the current month: a stored past month would keep overwriting it.
 - **Cost:** the app cannot tell which month a sheet holds, so picking a month the sheet does not hold overwrites that month with wrong data. Only the warning in the confirmation guards it.

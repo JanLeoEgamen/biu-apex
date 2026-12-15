@@ -36,7 +36,7 @@ Model: users get **roles**, roles get **permissions**, controllers require a per
 | `view system configuration` | `GET /system-configuration` |
 | `edit system configuration` | `PUT /system-configuration` (system name and logo shown to everyone, **test mode** and the scheduled-syncs switch) |
 | `view syncs` | `GET /syncs`, `GET /syncs/farm-planning`, `GET /syncs/daily-farm`, `GET /syncs/data-updates`, and is required (with the item's own) for `POST /syncs`. Shows everyone's run history, also the recent runs on `GET /dashboard` |
-| `run reporting summaries` | `POST /syncs` with `refresh-summaries` |
+| `run reporting summaries` | `POST /syncs` with `refresh-summaries`; may also name a past month (`period`), which is the month refreshed |
 | `run egg purchase` | `POST /syncs` with `egg-purchase` |
 | `run dtr sts` | `POST /syncs` with `dtr-sts` and a `date` |
 | (any EPP or planning run permission) | may also name a past month (`period`), which replaces that month's rows (`decisions.md` D-026) |

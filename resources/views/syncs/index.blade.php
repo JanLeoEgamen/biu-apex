@@ -80,14 +80,16 @@
                         @endif
 
                         @if ($canRefresh)
-                            <section class="flex items-center justify-between gap-3 py-3">
-                                <div class="min-w-0">
-                                    <h3 class="text-sm font-bold text-slate-800 dark:text-slate-100">{{ __('Reporting summaries') }}</h3>
-                                    <p data-last="{{ \App\Models\SyncRun::REFRESH }}" class="mt-1 text-xs"></p>
+                            <section class="py-3">
+                                <h3 class="text-sm font-bold text-slate-800 dark:text-slate-100">{{ __('Reporting summaries') }}</h3>
+                                <div class="mt-2 flex items-center justify-between gap-2">
+                                    <x-text-input type="month" id="refresh-month" min="2000-01" :max="substr($today, 0, 7)" aria-label="{{ __('Month to refresh') }}" aria-describedby="refresh-month-help" class="text-sm dark:[color-scheme:dark]" />
+                                    <button type="button" class="btn-primary shrink-0" data-run="{{ json_encode([\App\Models\SyncRun::REFRESH]) }}" data-label="{{ __('Refresh reporting summaries') }}" data-month-from="#refresh-month">
+                                        {{ __('Refresh') }}
+                                    </button>
                                 </div>
-                                <button type="button" class="btn-primary shrink-0" data-run="{{ json_encode([\App\Models\SyncRun::REFRESH]) }}" data-label="{{ __('Refresh reporting summaries') }}">
-                                    {{ __('Refresh') }}
-                                </button>
+                                <p id="refresh-month-help" class="mt-1 text-xs text-slate-500 dark:text-slate-400">{{ __('Leave the month blank for this month.') }}</p>
+                                <p data-last="{{ \App\Models\SyncRun::REFRESH }}" class="mt-1 text-xs"></p>
                             </section>
                         @endif
                     </div>
