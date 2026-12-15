@@ -357,8 +357,9 @@ const start = () => {
         // Only a sync that takes a date (DTR STS) names a date box.
         const date = button.dataset.dateFrom ? page.querySelector(button.dataset.dateFrom).value : null;
 
-        // Only EPP Sync and Farm Planning have a month box.
-        const month = page.querySelector('#run-month')?.value ?? '';
+        // EPP Sync and Farm Planning have one month box for the whole page; on Data Updates only the
+        // summaries refresh names its own (data-month-from), so a DTR STS run never sends a month.
+        const month = page.querySelector(button.dataset.monthFrom ?? '#run-month')?.value ?? '';
         // A browser without a month picker leaves free text: show it as typed, the server refuses it.
         pickedPeriod = /^\d{4}-(0[1-9]|1[0-2])$/.test(month)
             ? new Date(month + '-01T00:00').toLocaleString('en-US', { month: 'long', year: 'numeric' })
@@ -376,7 +377,8 @@ const start = () => {
             periodLabel.textContent = pickedPeriod || currentPeriod;
         }
 
-        const warning = pickedPeriod && pickedPeriod !== currentPeriod
+        // Only the pages that replace a month's sheet rows have a current month to compare with.
+        const warning = periodLabel && pickedPeriod && pickedPeriod !== currentPeriod
             ? 'Not the current month: check that the sheets hold the data for ' + pickedPeriod + '.'
             : '';
         document.querySelector('#run-note').textContent = [warning, button.dataset.note].filter(Boolean).join(' ');

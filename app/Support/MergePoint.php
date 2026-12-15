@@ -71,9 +71,13 @@ class MergePoint
         return self::call($log, $beforeSend, 'post', '/mergepoint/dtr_sts/update', ['date' => $date]);
     }
 
-    public static function refreshReportingSummaries(Closure $log, Closure $beforeSend): array
+    // The summaries of one month: `/refresh_reporting_summaries?year=2026&month=12`.
+    public static function refreshReportingSummaries(int $year, int $month, Closure $log, Closure $beforeSend): array
     {
-        return self::call($log, $beforeSend, 'post', '/refresh_reporting_summaries');
+        return self::call($log, $beforeSend, 'post', '/refresh_reporting_summaries', [
+            'year' => (string) $year,
+            'month' => sprintf('%02d', $month),
+        ]);
     }
 
     private static function call(Closure $log, Closure $beforeSend, string $method, string $path, array $query = []): array

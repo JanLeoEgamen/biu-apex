@@ -4,6 +4,8 @@ Updated when: every feature, fix, error resolved, or schema or permission change
 
 ## [Unreleased]
 
+- feature: **The reporting summaries refresh takes a year and month.** The Refresh card on Data Updates has a month box (blank = current month); `POST /syncs` `period` now also applies to `refresh-summaries`, and the job calls `POST /refresh_reporting_summaries?year=YYYY&month=MM` (it sent no period before). The history shows the month; scheduled refreshes use the current one. Deploy: `npm run build`, then `php artisan queue:restart` on every worker machine.
+
 - feature: **Month to sync** on EPP Sync (farm colours and egg purchase) and Farm Planning: pick a past month, or leave it blank for the current one. `POST /syncs` takes `period` (`Y-m`); the confirmation names the month and warns when it is not the current one (D-026). Deploy: `npm run build`.
 
 - error: SPLF **White** failed with `Requested entity was not found` and VLF **Brown** with `Unknown sync: vlf-brown`, while the Apps Script worked. This machine's code and sheet IDs were correct; the runs are taken from the shared database by a worker on another machine (their errors are not in this `storage/logs/laravel.log`), which has stale code or config. No code change. On that machine: deploy the current code, copy the 44-character `EPP_SPLF_GOOGLE_SHEET_ID`, run `php artisan config:cache`, then `php artisan queue:restart`.

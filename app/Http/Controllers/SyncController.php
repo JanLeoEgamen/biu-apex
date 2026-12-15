@@ -232,7 +232,7 @@ class SyncController extends Controller implements HasMiddleware
             ->addColumn('sync', fn (object $run) => $items[$run->item]['label'] ?? $run->item)
             ->addColumn('by', fn (object $run) => (User::fullName($run->first_name, $run->last_name) ?: $run->email).($run->scheduled ? ' (scheduled)' : ''))
             ->addColumn('period', fn (object $run) => $run->sync_date
-                ?? ($run->item === SyncRun::REFRESH || ($items[$run->item]['page'] ?? null) === 'daily' ? '' : sprintf('%d-%02d', $run->year, $run->month)))
+                ?? (($items[$run->item]['page'] ?? null) === 'daily' ? '' : sprintf('%d-%02d', $run->year, $run->month)))
             ->addColumn('state', fn (object $run) => '<span class="rounded-full px-2.5 py-0.5 text-xs font-semibold '
                 .(self::STATUS_COLOURS[$run->status] ?? '').'">'.e(ucfirst($run->status)).'</span>')
             ->addColumn('details', fn (object $run) => $run->message

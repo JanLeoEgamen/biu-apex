@@ -30,7 +30,7 @@ function fakeMergePoint(mixed $api = null): void
     Http::fake([
         '*/token' => Http::response(['access_token' => 'tok']),
         '*/ingest/*' => $api,
-        '*/refresh_reporting_summaries' => $api,
+        '*/refresh_reporting_summaries*' => $api,
     ]);
 }
 
@@ -207,14 +207,37 @@ test('test mode sends nothing', function () {
     expect(lastRun()->status)->toBe('test');
 });
 
-test('refreshing the reporting summaries posts to MergePoint', function () {
+test('refreshing the reporting summaries posts the current year and month to MergePoint', function () {
     fakeMergePoint(Http::response(['status' => 'success']));
+    $this->travelTo('2026-12-09 04:00:00');
     $this->actingAs(userWith('view syncs', 'run reporting summaries'));
 
     run(SyncRun::REFRESH)->assertOk();
 
-    Http::assertSent(fn ($request) => $request->method() === 'POST' && str_ends_with($request->url(), '/refresh_reporting_summaries'));
-    expect(lastRun()->status)->toBe('success');
+    Http::assertSent(fn ($request) => $request->method() === 'POST'
+        && str_ends_with($request->url(), '/refresh_reporting_summaries?year=2026&month=12'));
+    expect(lastRun())->status->toBe('success')->year->toBe(2026)->month->toBe(12);
+});
+
+test('the summaries can be refreshed for a picked month, but not a future or malformed one', function () {
+    fakeMergePoint(Http::response(['status' => 'success']));
+    $this->travelTo('2026-12-09 04:00:00');
+    $this->actingAs(userWith('view syncs', 'run reporting summaries', 'run dtr sts'));
+
+    $this->get('/syncs/data-updates')->assertSee('id="refresh-month"', false);
+
+    foreach (['2027-01', '2026-13', '1999-12', '2026-11-01'] as $period) {
+        $this->postJson('/syncs', ['scripts' => [SyncRun::REFRESH], 'period' => $period])->assertUnprocessable();
+    }
+
+    $this->postJson('/syncs', ['scripts' => [SyncRun::REFRESH], 'period' => '2026-03'])->assertOk();
+
+    Http::assertSent(fn ($request) => str_ends_with($request->url(), '/refresh_reporting_summaries?year=2026&month=03'));
+    expect(lastRun())->year->toBe(2026)->month->toBe(3);
+
+    // A DTR STS update has a date, never a month.
+    $this->postJson('/syncs', ['scripts' => [SyncRun::DTR_STS], 'date' => '2026-12-01', 'period' => '2026-03'])->assertOk();
+    expect(lastRun())->year->toBe(2026)->month->toBe(12);
 });
 
 test('egg purchase needs its own permission and sends only the current period', function () {
